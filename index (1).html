@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>لوحة المتابعة المالية</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{--bg:#F5F8F7;--surface:#fff;--ink:#16302A;--muted:#5D726D;--line:#D9E4E0;--green:#0E6B57;--mint:#E1F1EB;--amber:#A8650F;--amberbg:#FBF0DF;--red:#B23A3A;--redbg:#FBE7E7;--okbg:#E1F1EB;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#0E1916;--surface:#15231F;--ink:#E3EDE9;--muted:#93A8A2;--line:#27403A;--green:#4CC3A2;--mint:#1B3730;--amber:#E2A24B;--amberbg:#33270F;--red:#E58585;--redbg:#3A1C1C;--okbg:#17352C;color-scheme:dark}}
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"IBM Plex Sans Arabic",Tahoma,"Segoe UI",sans-serif;line-height:1.6}
+.wrap{max-width:1080px;margin:0 auto;padding:18px 14px 50px}
+header h1{font-size:1.5rem;margin:0}
+header p{margin:2px 0 16px;color:var(--muted);font-size:.9rem}
+.num{direction:ltr;unicode-bidi:isolate}
+.status{border-radius:14px;padding:16px 18px;margin-bottom:16px;border:1px solid}
+.status.ok{background:var(--okbg);border-color:var(--green)}
+.status.warn{background:var(--amberbg);border-color:var(--amber)}
+.status.bad{background:var(--redbg);border-color:var(--red)}
+.status h2{margin:0;font-size:1rem;font-weight:600}
+.status .big{font-size:1.15rem;font-weight:700;margin:6px 0}
+.status .rows{display:grid;grid-template-columns:1fr auto;gap:2px 12px;font-size:.95rem;margin-top:8px}
+.status .rows .num{text-align:left;font-weight:600}
+.status .sep{grid-column:1/-1;border-top:1px solid var(--line);margin:4px 0}
+details{margin-top:8px}summary{cursor:pointer;color:var(--muted);font-size:.9rem}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:10px;margin-bottom:18px}
+.tile{font:inherit;color:inherit;text-align:right;cursor:pointer;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--surface)}
+.tile.on{border-color:var(--green);background:var(--mint);box-shadow:inset 0 0 0 1px var(--green)}
+.tile .n{font-weight:600}.tile .v{font-size:1.2rem;font-weight:700;margin-top:2px}
+.tile .h{font-size:.78rem;color:var(--muted)}
+.up{color:var(--green)}.down{color:var(--red)}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px}
+.panel h2{margin:0 0 4px;font-size:1.15rem}
+.sub{color:var(--muted);font-size:.85rem;margin:0 0 12px}
+.chart{position:relative;height:230px;margin-bottom:14px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.chip{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:20px;padding:4px 14px}
+.chip.on{background:var(--green);border-color:var(--green);color:#fff}
+@media (prefers-color-scheme:dark){.chip.on{color:#0E1916}}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin-bottom:14px}
+.cell{font:inherit;color:inherit;cursor:pointer;text-align:right;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg)}
+.cell.on{border-color:var(--green);box-shadow:inset 0 0 0 1px var(--green)}
+.cell .l{font-weight:600;font-size:.9rem}.cell .v{font-weight:600;font-size:.9rem}
+.cell.empty{opacity:.45;cursor:default}
+.detail{border-top:1px solid var(--line);padding-top:12px}
+.kv{display:grid;grid-template-columns:1fr auto;gap:6px 14px}
+.kv div:nth-child(even){text-align:left;font-weight:600;direction:ltr}
+.kv .tot{font-weight:700;border-top:1px solid var(--line);padding-top:6px}
+.bar{height:8px;border-radius:4px;background:var(--green);margin-top:2px}
+.msg{padding:30px 10px;text-align:center;color:var(--muted)}
+button:focus-visible{outline:3px solid var(--green);outline-offset:2px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><h1 id="title">لوحة المتابعة المالية</h1><p id="asof">جاري تحميل البيانات...</p></header>
+  <section id="status"></section>
+  <section class="tiles" id="tiles"></section>
+  <section class="panel" id="panel"><div class="msg">جاري التحميل...</div></section>
+</div>
+<script>
+const DEFAULT_SHEET='1xgMaZ_M0Nuw8WL_HvETtCDrtmAPBH1cIBil-gkyVBSI';
+const SHEET=new URLSearchParams(location.search).get('sheet')||DEFAULT_SHEET;
+const MONTHS=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+let S={},M=[],E=[],O=[],CUR='',chart=null,V={sec:'bank',y:null,k:null};
+
+// ---------- reading ----------
+function csv(t){const out=[];let row=[],f='',q=false;for(let i=0;i<t.length;i++){const c=t[i];
+  if(q){if(c=='"'){if(t[i+1]=='"'){f+='"';i++}else q=false}else f+=c}
+  else if(c=='"')q=true;else if(c==','){row.push(f);f=''}else if(c=='\n'){row.push(f);out.push(row);row=[];f=''}else if(c!='\r')f+=c}
+  if(f||row.length){row.push(f);out.push(row)}return out}
+const AR='٠١٢٣٤٥٦٧٨٩';
+function norm(s){return String(s??'').trim().replace(/[٠-٩]/g,d=>AR.indexOf(d))}
+function num(s){s=norm(s);if(!s)return 0;const pct=/[%٪]/.test(s);s=s.replace(/[٬,\s%٪]/g,'').replace('٫','.');let n=parseFloat(s.replace(/[()]/g,''));if(isNaN(n))return 0;if(/^\(.*\)$/.test(s))n=-n;return pct?n/100:n}
+function ym(s){s=norm(s);let m=s.match(/^(\d{4})[-/](\d{1,2})/);if(m)return m[1]+'-'+m[2].padStart(2,'0');m=s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);if(m)return m[3]+'-'+m[2].padStart(2,'0');m=s.match(/^(\d{1,2})[-/](\d{4})$/);if(m)return m[2]+'-'+m[1].padStart(2,'0');return ''}
+function ymd(s){s=norm(s);const m=s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);return m?m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0'):''}
+async function tab(name){const r=await fetch(`https://docs.google.com/spreadsheets/d/${SHEET}/gviz/tq?tqx=out:csv&headers=1&sheet=${encodeURIComponent(name)}`);if(!r.ok)throw new Error(name);
+  const rows=csv(await r.text());const h=rows.shift().map(x=>x.trim());return rows.filter(r=>r.some(c=>c.trim())).map(r=>Object.fromEntries(h.map((k,i)=>[k,r[i]??''])))}
+async function load(){
+  try{
+    const [s,m,e,o]=await Promise.all(['الإعدادات','الشهري','المصروفات','الالتزامات'].map(tab));
+    s.forEach(r=>S[r['البند']]=r['القيمة']);CUR=S['العملة']||'';
+    M=m.map(r=>({k:ym(r['الشهر']),upd:ymd(r['محدث حتى']),sales:num(r['المبيعات']),cogs:num(r['تكلفة المبيعات']),sal:num(r['الرواتب']),bank:num(r['رصيد البنك']),inv:num(r['قيمة المخزون']),sup:num(r['رصيد الموردين']),exp:num(r['أصناف قربت تنتهي'])})).filter(r=>r.k).sort((a,b)=>a.k.localeCompare(b.k));
+    E=e.map(r=>({k:ym(r['الشهر']),cat:r['البند'].trim()||'أخرى',v:num(r['المبلغ'])})).filter(r=>r.k);
+    O=o.map(r=>({k:ym(r['الشهر']),item:r['البند'].trim(),type:r['النوع'].trim(),v:num(r['المبلغ'])})).filter(r=>r.k);
+    M.forEach(r=>{r.other=E.filter(x=>x.k===r.k).reduce((a,x)=>a+x.v,0);r.gross=r.sales-r.cogs;r.net=r.gross-r.sal-r.other});
+    if(!M.length)throw new Error('empty');
+    render();
+  }catch(err){document.getElementById('asof').textContent='';document.getElementById('panel').innerHTML='<div class="msg">تعذر قراءة البيانات. تأكد أن الشيت مشارك بخيار: أي شخص معه الرابط (عارض).</div>'}
+}
+
+// ---------- helpers ----------
+const yes=k=>!/^(لا|no|false)$/i.test(norm(S[k]||'نعم'));
+const fmt=n=>(Math.round(n*1000)/1000).toLocaleString('en-US',{maximumFractionDigits:0})+' '+CUR;
+const pct=n=>(n*100).toLocaleString('en-US',{maximumFractionDigits:1})+'%';
+const mname=k=>MONTHS[+k.slice(5)-1]+' '+k.slice(0,4);
+const dname=d=>d?(+d.slice(8))+' '+MONTHS[+d.slice(5,7)-1]+' '+d.slice(0,4):'';
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const row=k=>M.find(r=>r.k===k);
+function prevK(k){let y=+k.slice(0,4),m=+k.slice(5)-1;if(m<1){m=12;y--}return y+'-'+String(m).padStart(2,'0')}
+function lastYearK(k){return (+k.slice(0,4)-1)+k.slice(4)}
+const DATEKEY={bank:'البنك حتى',sales:'المبيعات حتى',inv:'المخزون حتى',sal:'الرواتب حتى',other:'المصروفات حتى',sup:'الموردين حتى',pl:'المبيعات حتى'};
+function eom(k){return k+'-'+String(new Date(+k.slice(0,4),+k.slice(5),0).getDate()).padStart(2,'0')}
+function asOf(id,r){const d=ymd(S[DATEKEY[id]]||'');if(d&&d.startsWith(r.k))return d;if(r.upd&&r.upd.startsWith(r.k)&&r===M[M.length-1])return r.upd;return eom(r.k)}
+function daysCovered(r,id='sales'){return Math.max(1,+asOf(id,r).slice(8))}
+function change(cur,prev,goodUp=true){if(prev==null||!prev)return '';const c=(cur-prev)/Math.abs(prev);const good=goodUp?c>=0:c<=0;return `<span class="${good?'up':'down'}">${c>=0?'▲':'▼'} ${pct(Math.abs(c))}</span>`}
+
+const SECS={
+  bank:{name:'البنك',hint:'الرصيد',val:r=>r.bank,type:'bal',goodUp:true,chart:'line'},
+  sales:{name:'المبيعات',hint:'مبيعات الشهر',val:r=>r.sales,type:'flow',goodUp:true,chart:'line'},
+  inv:{name:'المخزون',hint:'القيمة بالتكلفة',val:r=>r.inv,type:'bal',goodUp:true,chart:'line',show:()=>yes('إظهار المخزون')},
+  sal:{name:'الرواتب',hint:'رواتب الشهر',val:r=>r.sal,type:'flow',goodUp:false,chart:'bar'},
+  other:{name:'المصروفات الأخرى',hint:'مصروفات الشهر',val:r=>r.other,type:'flow',goodUp:false,chart:'stack'},
+  pl:{name:'قائمة الدخل',hint:'صافي الربح',val:r=>r.net,type:'flow',goodUp:true,chart:'profit'}
+};
+const secs=()=>Object.entries(SECS).filter(([,s])=>!s.show||s.show());
+
+// ---------- render ----------
+function render(){
+  const last=M[M.length-1];
+  document.getElementById('title').textContent=S['اسم المشروع']||'لوحة المتابعة المالية';
+  document.title=document.getElementById('title').textContent;
+  document.getElementById('asof').textContent='آخر تحديث للبيانات: '+dname(Object.keys(DATEKEY).map(i=>asOf(i,last)).sort().pop())+' · كل قسم مكتوب جنبه تاريخه';
+  renderStatus(last);
+  document.getElementById('tiles').innerHTML=secs().map(([id,s])=>{const p=row(prevK(last.k));
+    return `<button class="tile ${V.sec===id?'on':''}" onclick="go('${id}')"><div class="n">${s.name}</div><div class="v num">${fmt(s.val(last))}</div><div class="h">${s.hint} حتى ${dname(asOf(id,last))} ${p?change(s.val(last),s.val(p),s.goodUp):''}</div></button>`}).join('');
+  renderPanel();
+}
+
+function renderStatus(last){
+  const now=new Date();let nk=now.getFullYear()+'-'+String(now.getMonth()+2>12?1:now.getMonth()+2).padStart(2,'0');
+  if(now.getMonth()===11)nk=(now.getFullYear()+1)+'-01';
+  if(!O.some(o=>o.k===nk)){const fut=[...new Set(O.map(o=>o.k))].filter(k=>k>=last.k).sort();if(fut.length)nk=fut[0]}
+  const list=O.filter(o=>o.k===nk);const el=document.getElementById('status');
+  if(!list.length){el.innerHTML='';return}
+  const inflow=list.filter(o=>o.type==='تحصيل متوقع'),out=list.filter(o=>o.type!=='تحصيل متوقع');
+  const tIn=inflow.reduce((a,o)=>a+o.v,0),tOut=out.reduce((a,o)=>a+o.v,0),avail=last.bank+tIn,gap=avail-tOut;
+  const safe=num(S['نسبة الفائض الآمن']||'10%')||0.1;
+  const cls=gap<0?'bad':gap<tOut*safe?'warn':'ok';
+  const head={ok:'🟢 وضع آمن',warn:'🟡 تحذير: الرصيد يغطي بفارق بسيط',bad:'🔴 الرصيد لا يغطي الالتزامات'}[cls];
+  const line=gap<0?`محتاجين مبيعات نقدية أو تمويل بقيمة <span class="num">${fmt(-gap)}</span> قبل نهاية ${mname(nk)}`:`يتبقى بعد السداد <span class="num">${fmt(gap)}</span>`;
+  const byType={};out.forEach(o=>byType[o.type]=(byType[o.type]||0)+o.v);
+  el.innerHTML=`<div class="status ${cls}"><h2>التزامات ${mname(nk)}</h2><div class="big">${head}</div><div>${line}</div>
+   <div class="rows"><div>رصيد البنك حتى ${dname(asOf('bank',last))}</div><div class="num">${fmt(last.bank)}</div>
+   ${tIn?`<div>تحصيل متوقع</div><div class="num">+ ${fmt(tIn)}</div>`:''}
+   <div class="sep"></div>${Object.entries(byType).map(([t,v])=>`<div>${esc(t)}</div><div class="num">− ${fmt(v)}</div>`).join('')}
+   <div class="sep"></div><div><b>إجمالي الالتزامات</b></div><div class="num">${fmt(tOut)}</div></div>
+   <details><summary>تفاصيل البنود</summary><div class="rows">${list.map(o=>`<div>${esc(o.item)} <small>(${esc(o.type)})</small></div><div class="num">${fmt(o.v)}</div>`).join('')}</div></details></div>`;
+}
+
+function go(sec){V={sec,y:null,k:null};render()}
+function pickY(y){V.y=y;V.k=null;renderPanel()}
+function pickK(k){V.k=k;renderPanel()}
+
+function renderPanel(){
+  const id=V.sec,s=SECS[id],last=M[M.length-1];
+  const years=[...new Set(M.map(r=>+r.k.slice(0,4)))].sort((a,b)=>b-a);
+  if(V.y===null)V.y=years[0];
+  if(V.k===null)V.k=M.filter(r=>r.k.startsWith(V.y)).slice(-1)[0]?.k||last.k;
+  const yr=M.filter(r=>r.k.startsWith(V.y));
+  let h=`<h2>${s.name}</h2><p class="sub">آخر ١٢ شهر · اضغط على السنة ثم الشهر للتفاصيل</p><div class="chart"><canvas id="cv"></canvas></div>`;
+  h+=`<div class="chips">${years.map(y=>`<button class="chip ${y===V.y?'on':''}" onclick="pickY(${y})">${y}</button>`).join('')}</div>`;
+  const yTot=s.type==='flow'?yr.reduce((a,r)=>a+s.val(r),0):s.val(yr[yr.length-1]);
+  h+=`<p class="sub">${s.type==='flow'?'إجمالي '+V.y:'الرصيد في آخر شهر مسجل في '+V.y}: <b class="num">${fmt(yTot)}</b></p>`;
+  h+=`<div class="grid">${MONTHS.map((mn,i)=>{const k=V.y+'-'+String(i+1).padStart(2,'0'),r=row(k);
+     return r?`<button class="cell ${k===V.k?'on':''}" onclick="pickK('${k}')"><div class="l">${mn}</div><div class="v num">${fmt(s.val(r))}</div></button>`:`<div class="cell empty"><div class="l">${mn}</div><div class="v">—</div></div>`}).join('')}</div>`;
+  h+=`<div class="detail">${detail(id,row(V.k))}</div>`;
+  document.getElementById('panel').innerHTML=h;
+  drawChart(id);
+}
+
+function kv(pairs){return `<div class="kv">${pairs.map(([a,b,c])=>`<div class="${c||''}">${a}</div><div class="${c||''}">${b}</div>`).join('')}</div>`}
+function detail(id,r){
+  if(!r)return '';const p=row(prevK(r.k)),ly=row(lastYearK(r.k)),s=SECS[id];
+  let h=`<h3 style="margin:0 0 8px;font-size:1rem">${mname(r.k)} <small style="color:var(--muted);font-weight:400">· ${id==='pl'?'المبيعات حتى '+dname(asOf('sales',r))+' · المصروفات حتى '+dname(asOf('other',r)):'حتى '+dname(asOf(id,r))}</small></h3>`;
+  const base=[[s.name,fmt(s.val(r))]];
+  if(p)base.push(['مقارنة بالشهر السابق',`${fmt(s.val(p))} ${change(s.val(r),s.val(p),s.goodUp)}`]);
+  if(ly)base.push(['نفس الشهر العام الماضي',`${fmt(s.val(ly))} ${change(s.val(r),s.val(ly),s.goodUp)}`]);
+  if(id==='bank'&&p)base.push(['صافي الحركة خلال الشهر',fmt(r.bank-p.bank)]);
+  if(id==='sales')base.push(['متوسط المبيعات اليومي',fmt(r.sales/daysCovered(r))]);
+  if(id==='inv'){const daily=r.cogs/daysCovered(r);if(daily)base.push(['المخزون يكفي تقريبًا',Math.round(r.inv/daily)+' يوم']);
+    if(yes('إظهار أصناف قربت تنتهي')&&r.exp)base.push(['أصناف قربت تنتهي صلاحيتها',`${fmt(r.exp)} (${pct(r.exp/r.inv)})`]);
+    if(r.sup)base.push(['رصيد الموردين حتى '+dname(asOf('sup',r)),fmt(r.sup)])}
+  if(id==='other'){const by={};E.filter(x=>x.k===r.k).forEach(x=>by[x.cat]=(by[x.cat]||0)+x.v);const mx=Math.max(...Object.values(by),1);
+    return h+kv(base)+`<h3 style="font-size:.95rem;margin:14px 0 6px">حسب البند</h3>`+Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([c,v])=>`<div style="margin-bottom:8px"><div style="display:flex;justify-content:space-between"><span>${esc(c)}</span><b class="num">${fmt(v)}</b></div><div class="bar" style="width:${v/mx*100}%"></div></div>`).join('')}
+  if(id==='pl'){const sl=r.sales||1;return h+kv([['المبيعات',fmt(r.sales)],['تكلفة المبيعات','− '+fmt(r.cogs)],['مجمل الربح',`${fmt(r.gross)} (${pct(r.gross/sl)})`,'tot'],['الرواتب','− '+fmt(r.sal)],['المصروفات الأخرى','− '+fmt(r.other)],['صافي الربح',`<span class="${r.net>=0?'up':'down'}">${fmt(r.net)} (${pct(r.net/sl)})</span>`,'tot']])+(p?`<p class="sub" style="margin-top:10px">صافي ربح الشهر السابق: <span class="num">${fmt(p.net)}</span> ${change(r.net,p.net,true)}</p>`:'')}
+  return h+kv(base);
+}
+
+function css(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim()}
+function drawChart(id){
+  if(!window.Chart)return;const s=SECS[id],data=M.slice(-12),labels=data.map(r=>MONTHS[+r.k.slice(5)-1].slice(0,5)+' '+r.k.slice(2,4));
+  const green=css('--green'),red=css('--red'),ink=css('--muted'),line=css('--line');
+  let cfg;
+  if(s.chart==='stack'){const cats=[...new Set(E.map(x=>x.cat))];const pal=[green,'#3B82A0','#A8650F','#8A6BB8','#B23A3A','#5D726D','#C9A227'];
+    cfg={type:'bar',data:{labels,datasets:cats.map((c,i)=>({label:c,data:data.map(r=>E.filter(x=>x.k===r.k&&x.cat===c).reduce((a,x)=>a+x.v,0)),backgroundColor:pal[i%pal.length]}))},options:{scales:{x:{stacked:true},y:{stacked:true}}}}}
+  else if(s.chart==='profit')cfg={type:'bar',data:{labels,datasets:[{label:'صافي الربح',data:data.map(r=>r.net),backgroundColor:data.map(r=>r.net>=0?green:red)}]}};
+  else cfg={type:s.chart,data:{labels,datasets:[{label:s.name,data:data.map(s.val),borderColor:green,backgroundColor:s.chart==='bar'?green:green+'22',fill:s.chart==='line',tension:.3,pointRadius:3}]}};
+  cfg.options=Object.assign({maintainAspectRatio:false,plugins:{legend:{display:s.chart==='stack',position:'bottom',labels:{color:ink,font:{family:'IBM Plex Sans Arabic'}}},tooltip:{callbacks:{label:c=>' '+(c.dataset.label||'')+': '+fmt(c.parsed.y)}}}},cfg.options||{});
+  cfg.options.scales=Object.assign({x:{},y:{}},cfg.options.scales||{});
+  for(const a of ['x','y'])Object.assign(cfg.options.scales[a],{ticks:{color:ink,font:{family:'IBM Plex Sans Arabic'}},grid:{color:line}});
+  cfg.options.onClick=(e,els)=>{if(els.length){const r=data[els[0].index];V.y=+r.k.slice(0,4);V.k=r.k;renderPanel()}};
+  if(chart)chart.destroy();chart=new Chart(document.getElementById('cv'),cfg);
+}
+load();
+</script>
+</body>
+</html>
