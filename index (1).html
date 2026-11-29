@@ -67,7 +67,7 @@ button:focus-visible{outline:3px solid var(--green);outline-offset:2px}
 const DEFAULT_SHEET='1xgMaZ_M0Nuw8WL_HvETtCDrtmAPBH1cIBil-gkyVBSI';
 const SHEET=new URLSearchParams(location.search).get('sheet')||DEFAULT_SHEET;
 const MONTHS=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-let S={},M=[],E=[],O=[],CUR='',chart=null,V={sec:'bank',y:null,k:null};
+let S={},D={},M=[],E=[],O=[],CUR='',chart=null,V={sec:'bank',y:null,k:null};
 
 // ---------- reading ----------
 function csv(t){const out=[];let row=[],f='',q=false;for(let i=0;i<t.length;i++){const c=t[i];
@@ -83,7 +83,8 @@ async function tab(name){const r=await fetch(`https://docs.google.com/spreadshee
   const rows=csv(await r.text());const h=rows.shift().map(x=>x.trim());return rows.filter(r=>r.some(c=>c.trim())).map(r=>Object.fromEntries(h.map((k,i)=>[k,r[i]??''])))}
 async function load(){
   try{
-    const [s,m,e,o]=await Promise.all(['الإعدادات','الشهري','المصروفات','الالتزامات'].map(tab));
+    const [s,m,e,o,dt]=await Promise.all([...['الإعدادات','الشهري','المصروفات','الالتزامات'].map(tab),tab('تواريخ التحديث').catch(()=>[])]);
+    dt.forEach(r=>D[(r['القسم']||'').trim()]=ymd(r['محدث حتى']));
     s.forEach(r=>S[r['البند']]=r['القيمة']);CUR=S['العملة']||'';
     M=m.map(r=>({k:ym(r['الشهر']),upd:ymd(r['محدث حتى']),sales:num(r['المبيعات']),cogs:num(r['تكلفة المبيعات']),sal:num(r['الرواتب']),bank:num(r['رصيد البنك']),inv:num(r['قيمة المخزون']),sup:num(r['رصيد الموردين']),exp:num(r['أصناف قربت تنتهي'])})).filter(r=>r.k).sort((a,b)=>a.k.localeCompare(b.k));
     E=e.map(r=>({k:ym(r['الشهر']),cat:r['البند'].trim()||'أخرى',v:num(r['المبلغ'])})).filter(r=>r.k);
@@ -104,10 +105,10 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 const row=k=>M.find(r=>r.k===k);
 function prevK(k){let y=+k.slice(0,4),m=+k.slice(5)-1;if(m<1){m=12;y--}return y+'-'+String(m).padStart(2,'0')}
 function lastYearK(k){return (+k.slice(0,4)-1)+k.slice(4)}
-const DATEKEY={bank:'البنك حتى',sales:'المبيعات حتى',inv:'المخزون حتى',sal:'الرواتب حتى',other:'المصروفات حتى',sup:'الموردين حتى',pl:'المبيعات حتى'};
+const DATEKEY={bank:'البنك',sales:'المبيعات',inv:'المخزون',sal:'الرواتب',other:'المصروفات',sup:'الموردين',pl:'المبيعات'};
 function eom(k){return k+'-'+String(new Date(+k.slice(0,4),+k.slice(5),0).getDate()).padStart(2,'0')}
-function asOf(id,r){const d=ymd(S[DATEKEY[id]]||'');if(d&&d.startsWith(r.k))return d;if(r.upd&&r.upd.startsWith(r.k)&&r===M[M.length-1])return r.upd;return eom(r.k)}
-function latestFor(id){const d=ymd(S[DATEKEY[id]]||'');const r=d&&row(d.slice(0,7));return r||M[M.length-1]}
+function asOf(id,r){const d=D[DATEKEY[id]]||'';if(d&&d.startsWith(r.k))return d;if(r.upd&&r.upd.startsWith(r.k)&&r===M[M.length-1])return r.upd;return eom(r.k)}
+function latestFor(id){const d=D[DATEKEY[id]]||'';const r=d&&row(d.slice(0,7));return r||M[M.length-1]}
 function daysCovered(r,id='sales'){return Math.max(1,+asOf(id,r).slice(8))}
 function change(cur,prev,goodUp=true){if(prev==null||!prev)return '';const c=(cur-prev)/Math.abs(prev);const good=goodUp?c>=0:c<=0;return `<span class="${good?'up':'down'}">${c>=0?'▲':'▼'} ${pct(Math.abs(c))}</span>`}
 
@@ -128,8 +129,11 @@ function render(){
   document.title=document.getElementById('title').textContent;
   document.getElementById('asof').textContent='آخر تحديث للبيانات: '+dname(Object.keys(DATEKEY).map(i=>asOf(i,latestFor(i))).sort().pop())+' · كل قسم مكتوب جنبه تاريخه';
   renderStatus(latestFor('bank'));
-  document.getElementById('tiles').innerHTML=secs().map(([id,s])=>{const L=latestFor(id),p=row(prevK(L.k));
-    return `<button class="tile ${V.sec===id?'on':''}" onclick="go('${id}')"><div class="n">${s.name}</div><div class="v num">${fmt(s.val(L))}</div><div class="h">${s.hint} حتى ${dname(asOf(id,L))} ${p?change(s.val(L),s.val(p),s.goodUp):''}</div></button>`}).join('');
+  document.getElementById('tiles').innerHTML=secs().map(([id,s])=>{const L=latestFor(id),y=L.k.slice(0,4);let v,hint,chg='';
+    if(s.type==='flow'){const ytd=k=>M.filter(r=>r.k.slice(0,4)===k.slice(0,4)&&r.k<=k).reduce((a,r)=>a+s.val(r),0);v=ytd(L.k);hint=(id==='pl'?'صافي الربح ':'إجمالي ')+y;
+      const ly=lastYearK(L.k);if(M.some(r=>r.k.startsWith(ly.slice(0,4))))chg=change(v,ytd(ly),s.goodUp)}
+    else{const p=row(prevK(L.k));v=s.val(L);hint=s.hint;if(p)chg=change(v,s.val(p),s.goodUp)}
+    return `<button class="tile ${V.sec===id?'on':''}" onclick="go('${id}')"><div class="n">${s.name}</div><div class="v num">${fmt(v)}</div><div class="h">${hint} حتى ${dname(asOf(id,L))} ${chg}</div></button>`}).join('');
   renderPanel();
 }
 
