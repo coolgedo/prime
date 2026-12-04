@@ -62,6 +62,12 @@ button:focus-visible{outline:3px solid var(--green);outline-offset:2px}
 .chk{display:flex;align-items:center;gap:8px;font-size:.9rem;margin-bottom:12px}
 .btn{font:inherit;font-weight:600;width:100%;padding:10px;border:0;border-radius:10px;background:var(--green);color:#fff;cursor:pointer}.btn:disabled{opacity:.6}
 .warnmsg{background:var(--amberbg);color:var(--amber);border-radius:10px;padding:8px 12px;font-size:.9rem}
+.mo{border-top:1px solid var(--line);padding:10px 0}.mo summary{display:flex;justify-content:space-between;cursor:pointer;font-weight:600}
+.mo .rows{display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-size:.92rem;margin-top:8px}.mo .rows .num{text-align:left}.mo summary{color:var(--ink);font-size:1rem}
+.dg{font-size:.95rem;margin:16px 0 6px;color:var(--muted)}
+.doc{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;margin-bottom:6px;border-inline-start:4px solid}
+.doc .h{font-size:.82rem;color:var(--muted);margin-top:2px}
+.doc.ok{background:var(--okbg);border-color:var(--green)}.doc.warn{background:var(--amberbg);border-color:var(--amber)}.doc.bad{background:var(--redbg);border-color:var(--red)}
 </style>
 </head>
 <body>
@@ -88,7 +94,11 @@ function norm(s){return String(s??'').trim().replace(/[٠-٩]/g,d=>AR.indexOf(d)
 function num(s){s=norm(s);if(!s)return 0;const pct=/[%٪]/.test(s);s=s.replace(/[٬,\s%٪]/g,'').replace('٫','.');let n=parseFloat(s.replace(/[()]/g,''));if(isNaN(n))return 0;if(/^\(.*\)$/.test(s))n=-n;return pct?n/100:n}
 function ym(s){s=norm(s);let m=s.match(/^(\d{4})[-/](\d{1,2})/);if(m)return m[1]+'-'+m[2].padStart(2,'0');m=s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);if(m)return m[3]+'-'+m[2].padStart(2,'0');m=s.match(/^(\d{1,2})[-/](\d{4})$/);if(m)return m[2]+'-'+m[1].padStart(2,'0');return ''}
 function ymd(s){s=norm(s);const m=s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);return m?m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0'):''}
-let RAW={};
+let RAW={},DOCS=[];
+const today=()=>{const n=new Date();return n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')+'-'+String(n.getDate()).padStart(2,'0')};
+const curK=()=>today().slice(0,7);
+const daysTo=d=>Math.round((new Date(d+'T00:00:00')-new Date(today()+'T00:00:00'))/864e5);
+const docCls=d=>{const n=daysTo(d);return n<=30?'bad':n<=90?'warn':'ok'};
 async function tab(name){const a=RAW[name];if(!a||!a.length)throw new Error(name);const h=a[0].map(x=>String(x??'').trim());
   return a.slice(1).filter(r=>r.some(c=>String(c??'').trim()!=='')).map(r=>Object.fromEntries(h.map((k,i)=>[k,r[i]==null?'':String(r[i])])))}
 async function api(body){const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)});return r.json()}
@@ -116,6 +126,8 @@ async function load(fromLogin){
     M=m.map(r=>({k:ym(r['الشهر']),upd:ymd(r['محدث حتى']),sales:num(r['المبيعات']),cogs:num(r['تكلفة المبيعات']),sal:num(r['الرواتب']),bank:num(r['رصيد البنك']),inv:num(r['قيمة المخزون']),sup:num(r['رصيد الموردين']),exp:num(r['أصناف قربت تنتهي'])})).filter(r=>r.k).sort((a,b)=>a.k.localeCompare(b.k));
     E=e.map(r=>({k:ym(r['الشهر']),cat:r['البند'].trim()||'أخرى',v:num(r['المبلغ'])})).filter(r=>r.k);
     O=o.map(r=>({k:ym(r['الشهر']),item:r['البند'].trim(),type:r['النوع'].trim(),v:num(r['المبلغ'])})).filter(r=>r.k);
+    DOCS=(await tab('المستندات').catch(()=>[])).map(r=>({type:(r['النوع']||'').trim(),name:(r['الاسم']||'').trim(),d:ymd(r['تاريخ الانتهاء']),v:num(r['تكلفة التجديد']),note:(r['ملاحظة']||'').trim()})).filter(x=>x.d&&(x.name||x.type)).sort((a,b)=>a.d.localeCompare(b.d));
+    const ck=curK();DOCS.forEach(x=>{if(!x.v)return;const late=x.d.slice(0,7)<ck;O.push({k:late?ck:x.d.slice(0,7),item:'تجديد '+(x.type||'')+(x.name?' - '+x.name:'')+(late?' (منتهي '+dname(x.d)+')':''),type:'مستندات وإقامات',v:x.v,doc:1})});
     M.forEach(r=>{r.other=E.filter(x=>x.k===r.k).reduce((a,x)=>a+x.v,0);r.gross=r.sales-r.cogs;r.net=r.gross-r.sal-r.other});
     if(!M.length)throw new Error('empty');
     render();
@@ -160,16 +172,14 @@ function render(){
     if(s.type==='flow'){const ytd=k=>M.filter(r=>r.k.slice(0,4)===k.slice(0,4)&&r.k<=k).reduce((a,r)=>a+s.val(r),0);v=ytd(L.k);hint=(id==='pl'?'صافي الربح ':'إجمالي ')+y;
       const ly=lastYearK(L.k);if(M.some(r=>r.k.startsWith(ly.slice(0,4))))chg=change(v,ytd(ly),s.goodUp)}
     else{const p=row(prevK(L.k));v=s.val(L);hint=s.hint;if(p)chg=change(v,s.val(p),s.goodUp)}
-    return `<button class="tile ${V.sec===id?'on':''}" onclick="go('${id}')"><div class="n">${s.name}</div><div class="v num">${fmt(v)}</div><div class="h">${hint} حتى ${dname(asOf(id,L))} ${chg}</div></button>`}).join('');
+    return `<button class="tile ${V.sec===id?'on':''}" onclick="go('${id}')"><div class="n">${s.name}</div><div class="v num">${fmt(v)}</div><div class="h">${hint} حتى ${dname(asOf(id,L))} ${chg}</div></button>`}).join('')+extraTiles();
   renderPanel();
 }
 
 function renderStatus(last){
-  const now=new Date();let nk=now.getFullYear()+'-'+String(now.getMonth()+2>12?1:now.getMonth()+2).padStart(2,'0');
-  if(now.getMonth()===11)nk=(now.getFullYear()+1)+'-01';
-  if(!O.some(o=>o.k===nk)){const fut=[...new Set(O.map(o=>o.k))].filter(k=>k>=last.k).sort();if(fut.length)nk=fut[0]}
+  let nk=curK();
   const list=O.filter(o=>o.k===nk);const el=document.getElementById('status');
-  if(!list.length){el.innerHTML='';return}
+  if(!list.length){el.innerHTML=`<div class="status ok"><h2>التزامات ${mname(nk)}</h2><div class="big">🟢 مفيش التزامات مسجلة للشهر ده</div></div>`;return}
   const inflow=list.filter(o=>o.type==='تحصيل متوقع'),out=list.filter(o=>o.type!=='تحصيل متوقع');
   const tIn=inflow.reduce((a,o)=>a+o.v,0),tOut=out.reduce((a,o)=>a+o.v,0),avail=last.bank+tIn,gap=avail-tOut;
   const safe=num(S['نسبة الفائض الآمن']||'10%')||0.1;
@@ -185,12 +195,36 @@ function renderStatus(last){
    <details><summary>تفاصيل البنود</summary><div class="rows">${list.map(o=>`<div>${esc(o.item)} <small>(${esc(o.type)})</small></div><div class="num">${fmt(o.v)}</div>`).join('')}</div></details></div>`;
 }
 
+const DOCTYPES=['ترخيص الصيدلية','ترخيص دكتور','مزاولة مهنة','اعتماد توقيع','إقامة'];
+function futO(){const ck=curK();return O.filter(o=>o.k>ck&&o.type!=='تحصيل متوقع')}
+function extraTiles(){
+  const f=futO(),tot=f.reduce((a,o)=>a+o.v,0),ms=[...new Set(f.map(o=>o.k))].sort();
+  const t1=`<button class="tile ${V.sec==='obl'?'on':''}" onclick="go('obl')"><div class="n">الالتزامات القادمة</div><div class="v num">${fmt(tot)}</div><div class="h">${ms.length?'من '+mname(ms[0])+' لـ '+mname(ms[ms.length-1]):'مفيش التزامات بعد الشهر ده'}</div></button>`;
+  if(!DOCS.length)return t1;
+  const c={bad:0,warn:0,ok:0};DOCS.forEach(x=>c[docCls(x.d)]++);
+  const t2=`<button class="tile ${V.sec==='docs'?'on':''}" onclick="go('docs')"><div class="n">المستندات والإقامات</div><div class="v">${c.bad?'🔴 '+c.bad+' ':''}${c.warn?'🟡 '+c.warn+' ':''}${c.ok?'🟢 '+c.ok:''}</div><div class="h">${c.bad?'فيه مستندات محتاجة تجديد خلال شهر':c.warn?'فيه مستندات هتنتهي خلال ٣ شهور':'كل المستندات سارية'}</div></button>`;
+  return t1+t2}
+function renderObl(){
+  const f=futO(),ms=[...new Set(f.map(o=>o.k))].sort();
+  let h=`<h2>الالتزامات القادمة</h2><p class="sub">كل اللي هيتدفع بعد ${mname(curK())} · التزامات الشهر الحالي في الكارت اللي فوق</p>`;
+  if(!ms.length)return h+'<p>مفيش التزامات مسجلة للشهور الجاية.</p>';
+  const mx=Math.max(...ms.map(k=>f.filter(o=>o.k===k).reduce((a,o)=>a+o.v,0)),1);
+  h+=`<div class="chart"><canvas id="cv"></canvas></div>`;
+  return h+ms.map(k=>{const l=f.filter(o=>o.k===k),t=l.reduce((a,o)=>a+o.v,0);
+    return `<details class="mo"><summary><span>${mname(k)}</span><b class="num">${fmt(t)}</b></summary><div class="rows">${l.map(o=>`<div>${esc(o.item)} <small>(${esc(o.type)})</small></div><div class="num">${fmt(o.v)}</div>`).join('')}</div></details>`}).join('')}
+function renderDocs(){
+  let h=`<h2>المستندات والإقامات</h2><p class="sub">🔴 منتهي أو فاضل شهر أو أقل · 🟡 فاضل أقل من ٣ شهور · 🟢 أكتر من ٣ شهور</p>`;
+  const groups=[...new Set([...DOCTYPES,...DOCS.map(x=>x.type)])].filter(t=>DOCS.some(x=>x.type===t));
+  return h+groups.map(t=>`<h3 class="dg">${esc(t||'أخرى')}</h3>`+DOCS.filter(x=>x.type===t).map(x=>{const n=daysTo(x.d),c=docCls(x.d);
+    return `<div class="doc ${c}"><div><b>${esc(x.name||x.type)}</b><div class="h">ينتهي ${dname(x.d)} · ${n<0?'منتهي من '+(-n)+' يوم':n===0?'بينتهي النهارده':'فاضل '+n+' يوم'}${x.note?' · '+esc(x.note):''}</div></div><div class="num">${x.v?fmt(x.v):''}</div></div>`}).join('')).join('')}
 function go(sec){V={sec,y:null,k:null};render()}
 function pickY(y){V.y=y;V.k=null;renderPanel()}
 function pickK(k){V.k=k;renderPanel()}
 
 function renderPanel(){
   const id=V.sec,s=SECS[id],last=M[M.length-1];
+  if(id==='docs'){document.getElementById('panel').innerHTML=renderDocs();if(chart){chart.destroy();chart=null}return}
+  if(id==='obl'){document.getElementById('panel').innerHTML=renderObl();drawObl();return}
   const years=[...new Set(M.map(r=>+r.k.slice(0,4)))].sort((a,b)=>b-a);
   if(V.y===null)V.y=years[0];
   if(V.k===null){const L=latestFor(id);V.k=L.k.startsWith(V.y)?L.k:(M.filter(r=>r.k.startsWith(V.y)).slice(-1)[0]?.k||last.k)}
@@ -224,6 +258,13 @@ function detail(id,r){
   return h+kv(base);
 }
 
+function drawObl(){
+  if(chart){chart.destroy();chart=null}const cv=document.getElementById('cv');if(!window.Chart||!cv)return;
+  const f=futO(),ms=[...new Set(f.map(o=>o.k))].sort(),types=[...new Set(f.map(o=>o.type))];
+  const green=css('--green'),ink=css('--muted'),line=css('--line'),pal=[green,'#3B82A0','#A8650F','#8A6BB8','#B23A3A','#5D726D'];
+  const ax={ticks:{color:ink,font:{family:'IBM Plex Sans Arabic'}},grid:{color:line},stacked:true};
+  chart=new Chart(cv,{type:'bar',data:{labels:ms.map(k=>MONTHS[+k.slice(5)-1].slice(0,5)+' '+k.slice(2,4)),datasets:types.map((t,i)=>({label:t,data:ms.map(k=>f.filter(o=>o.k===k&&o.type===t).reduce((a,o)=>a+o.v,0)),backgroundColor:pal[i%pal.length]}))},
+    options:{maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{color:ink,font:{family:'IBM Plex Sans Arabic'}}},tooltip:{callbacks:{label:c=>' '+c.dataset.label+': '+fmt(c.parsed.y)}}},scales:{x:Object.assign({reverse:true},ax),y:Object.assign({position:'right'},ax)}}})}
 function css(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim()}
 function drawChart(id){
   if(!window.Chart)return;const s=SECS[id],data=M.slice(-12),labels=data.map(r=>MONTHS[+r.k.slice(5)-1].slice(0,5)+' '+r.k.slice(2,4));
