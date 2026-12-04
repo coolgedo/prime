@@ -54,18 +54,27 @@ details{margin-top:8px}summary{cursor:pointer;color:var(--muted);font-size:.9rem
 .bar{height:8px;border-radius:4px;background:var(--green);margin-top:2px}
 .msg{padding:30px 10px;text-align:center;color:var(--muted)}
 button:focus-visible{outline:3px solid var(--green);outline-offset:2px}
+.hd{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.outb{font:inherit;font-size:.85rem;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer}
+.login{max-width:380px;margin:20px auto}.login h2{margin:0 0 4px}
+.lbl{display:block;font-size:.88rem;color:var(--muted);margin:12px 0}
+.lbl input{display:block;width:100%;margin-top:4px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 10px}
+.chk{display:flex;align-items:center;gap:8px;font-size:.9rem;margin-bottom:12px}
+.btn{font:inherit;font-weight:600;width:100%;padding:10px;border:0;border-radius:10px;background:var(--green);color:#fff;cursor:pointer}.btn:disabled{opacity:.6}
+.warnmsg{background:var(--amberbg);color:var(--amber);border-radius:10px;padding:8px 12px;font-size:.9rem}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <header><h1 id="title">لوحة المتابعة المالية</h1><p id="asof">جاري تحميل البيانات...</p></header>
+  <header class="hd"><div><h1 id="title">لوحة المتابعة المالية</h1><p id="asof">جاري تحميل البيانات...</p></div><button id="out" class="outb" onclick="logout()" style="display:none">خروج</button></header>
   <section id="status"></section>
   <section class="tiles" id="tiles"></section>
   <section class="panel" id="panel"><div class="msg">جاري التحميل...</div></section>
 </div>
 <script>
-const DEFAULT_SHEET='1xgMaZ_M0Nuw8WL_HvETtCDrtmAPBH1cIBil-gkyVBSI';
-const SHEET=new URLSearchParams(location.search).get('sheet')||DEFAULT_SHEET;
+const DEFAULT_API='https://script.google.com/macros/s/AKfycbzcrc94GEfyyBwhwcWC5Q2smUVMb-emuA5KJjACzzYDG9UFdqn11G0GDXrpZ3OHkpYDuA/exec';
+const API=new URLSearchParams(location.search).get('api')||DEFAULT_API;
+const KEYSTORE='prime-key';
 const MONTHS=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 let S={},D={},M=[],E=[],O=[],CUR='',chart=null,V={sec:'bank',y:null,k:null};
 
@@ -79,10 +88,28 @@ function norm(s){return String(s??'').trim().replace(/[٠-٩]/g,d=>AR.indexOf(d)
 function num(s){s=norm(s);if(!s)return 0;const pct=/[%٪]/.test(s);s=s.replace(/[٬,\s%٪]/g,'').replace('٫','.');let n=parseFloat(s.replace(/[()]/g,''));if(isNaN(n))return 0;if(/^\(.*\)$/.test(s))n=-n;return pct?n/100:n}
 function ym(s){s=norm(s);let m=s.match(/^(\d{4})[-/](\d{1,2})/);if(m)return m[1]+'-'+m[2].padStart(2,'0');m=s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);if(m)return m[3]+'-'+m[2].padStart(2,'0');m=s.match(/^(\d{1,2})[-/](\d{4})$/);if(m)return m[2]+'-'+m[1].padStart(2,'0');return ''}
 function ymd(s){s=norm(s);const m=s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);return m?m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0'):''}
-async function tab(name){const r=await fetch(`https://docs.google.com/spreadsheets/d/${SHEET}/gviz/tq?tqx=out:csv&headers=1&sheet=${encodeURIComponent(name)}`);if(!r.ok)throw new Error(name);
-  const rows=csv(await r.text());const h=rows.shift().map(x=>x.trim());return rows.filter(r=>r.some(c=>c.trim())).map(r=>Object.fromEntries(h.map((k,i)=>[k,r[i]??''])))}
-async function load(){
+let RAW={};
+async function tab(name){const a=RAW[name];if(!a||!a.length)throw new Error(name);const h=a[0].map(x=>String(x??'').trim());
+  return a.slice(1).filter(r=>r.some(c=>String(c??'').trim()!=='')).map(r=>Object.fromEntries(h.map((k,i)=>[k,r[i]==null?'':String(r[i])])))}
+async function api(body){const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)});return r.json()}
+function sget(){try{return localStorage.getItem(KEYSTORE)||sessionStorage.getItem(KEYSTORE)}catch(e){return null}}
+function sset(k,remember){try{(remember?localStorage:sessionStorage).setItem(KEYSTORE,k)}catch(e){}}
+function sclear(){try{localStorage.removeItem(KEYSTORE);sessionStorage.removeItem(KEYSTORE)}catch(e){}}
+function loginView(msg){['status','tiles'].forEach(i=>document.getElementById(i).innerHTML='');document.getElementById('asof').textContent='';document.getElementById('out').style.display='none';
+  document.getElementById('panel').innerHTML=`<div class="login"><h2>الدخول للوحة</h2><p class="sub">اللوحة دي خاصة. اكتب كلمة السر عشان تشوف البيانات.</p>
+  <form onsubmit="event.preventDefault();tryLogin()"><label class="lbl">كلمة السر<input type="password" id="pw" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" dir="ltr" required></label>
+  <label class="chk"><input type="checkbox" id="rem" checked> افتكرني على الجهاز ده</label>
+  ${msg?`<p class="warnmsg">${msg}</p>`:''}<button class="btn" type="submit" id="go">دخول</button></form></div>`;
+  setTimeout(()=>{const i=document.getElementById('pw');i&&i.focus()},50)}
+async function tryLogin(){const k=document.getElementById('pw').value.trim();const b=document.getElementById('go');b.disabled=true;b.textContent='جاري التحقق...';sset(k,document.getElementById('rem').checked);await load(true)}
+function logout(){sclear();RAW={};loginView()}
+async function load(fromLogin){
+  if(!API||API.startsWith('__')){document.getElementById('panel').innerHTML='<div class="msg">اللوحة لسه بتتجهز.</div>';return}
+  const key=sget();if(!key){loginView();return}
   try{
+    const res=await api({key,action:'read'});
+    if(!res.ok){sclear();loginView(res.error==='locked'?'محاولات كتير غلط. استنى ربع ساعة وجرّب تاني.':res.error==='password'?(fromLogin?'كلمة السر غلط. انتبه للحروف الكبيرة والصغيرة.':''):'السكريبت رد برسالة غير متوقعة ('+esc(res.error||'?')+').');return}
+    RAW=res.data||{};document.getElementById('out').style.display='';
     const [s,m,e,o,dt]=await Promise.all([...['الإعدادات','الشهري','المصروفات','الالتزامات'].map(tab),tab('تواريخ التحديث').catch(()=>[])]);
     dt.forEach(r=>D[(r['القسم']||'').trim()]=ymd(r['محدث حتى']));
     s.forEach(r=>S[r['البند']]=r['القيمة']);CUR=S['العملة']||'';
@@ -92,7 +119,7 @@ async function load(){
     M.forEach(r=>{r.other=E.filter(x=>x.k===r.k).reduce((a,x)=>a+x.v,0);r.gross=r.sales-r.cogs;r.net=r.gross-r.sal-r.other});
     if(!M.length)throw new Error('empty');
     render();
-  }catch(err){document.getElementById('asof').textContent='';document.getElementById('panel').innerHTML='<div class="msg">تعذر قراءة البيانات. تأكد أن الشيت مشارك بخيار: أي شخص معه الرابط (عارض).</div>'}
+  }catch(err){document.getElementById('asof').textContent='';document.getElementById('panel').innerHTML='<div class="msg">تعذر الاتصال بالبيانات. اتأكد من الإنترنت وجرّب تاني.</div>';console.error(err)}
 }
 
 // ---------- helpers ----------
