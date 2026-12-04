@@ -72,6 +72,7 @@ button:focus-visible{outline:3px solid var(--green);outline-offset:2px}
 .ctab{display:grid;grid-template-columns:1fr auto;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-top:6px}
 .ctab>div{padding:9px 12px;border-bottom:1px solid var(--line)}.ctab>div:nth-last-child(-n+2){border-bottom:0}
 .ctab .num{text-align:left;font-weight:600}.ctab .tot{background:var(--mint);font-weight:700}.ctab .hl{font-weight:700;color:var(--green)}
+.cr{text-align:center;font-size:.75rem;color:var(--muted);opacity:.8;padding:18px 12px 24px}
 </style>
 </head>
 <body>
@@ -81,6 +82,7 @@ button:focus-visible{outline:3px solid var(--green);outline-offset:2px}
   <section class="tiles" id="tiles"></section>
   <section class="panel" id="panel"><div class="msg">جاري التحميل...</div></section>
 </div>
+<footer class="cr"><bdi dir="ltr">© 2026 Coolgedo</bdi> · جميع الحقوق محفوظة</footer>
 <script>
 const DEFAULT_API='https://script.google.com/macros/s/AKfycbzcrc94GEfyyBwhwcWC5Q2smUVMb-emuA5KJjACzzYDG9UFdqn11G0GDXrpZ3OHkpYDuA/exec';
 const API=new URLSearchParams(location.search).get('api')||DEFAULT_API;
