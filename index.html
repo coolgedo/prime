@@ -68,6 +68,10 @@ button:focus-visible{outline:3px solid var(--green);outline-offset:2px}
 .doc{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;margin-bottom:6px;border-inline-start:4px solid}
 .doc .h{font-size:.82rem;color:var(--muted);margin-top:2px}
 .doc.ok{background:var(--okbg);border-color:var(--green)}.doc.warn{background:var(--amberbg);border-color:var(--amber)}.doc.bad{background:var(--redbg);border-color:var(--red)}
+.cgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0 12px}
+.ctab{display:grid;grid-template-columns:1fr auto;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-top:6px}
+.ctab>div{padding:9px 12px;border-bottom:1px solid var(--line)}.ctab>div:nth-last-child(-n+2){border-bottom:0}
+.ctab .num{text-align:left;font-weight:600}.ctab .tot{background:var(--mint);font-weight:700}.ctab .hl{font-weight:700;color:var(--green)}
 </style>
 </head>
 <body>
@@ -172,7 +176,7 @@ function render(){
     if(s.type==='flow'){const ytd=k=>M.filter(r=>r.k.slice(0,4)===k.slice(0,4)&&r.k<=k).reduce((a,r)=>a+s.val(r),0);v=ytd(L.k);hint=(id==='pl'?'صافي الربح ':'إجمالي ')+y;
       const ly=lastYearK(L.k);if(M.some(r=>r.k.startsWith(ly.slice(0,4))))chg=change(v,ytd(ly),s.goodUp)}
     else{const p=row(prevK(L.k));v=s.val(L);hint=s.hint;if(p)chg=change(v,s.val(p),s.goodUp)}
-    return `<button class="tile ${V.sec===id?'on':''}" onclick="go('${id}')"><div class="n">${s.name}</div><div class="v num">${fmt(v)}</div><div class="h">${hint} حتى ${dname(asOf(id,L))} ${chg}</div></button>`}).join('')+extraTiles();
+    return `<button class="tile ${V.sec===id?'on':''}" onclick="go('${id}')"><div class="n">${s.name}</div><div class="v num">${fmt(v)}</div><div class="h">${hint} حتى ${dname(asOf(id,L))} ${chg}</div></button>`}).join('')+extraTiles()+calcTile();
   renderPanel();
 }
 
@@ -204,6 +208,30 @@ function extraTiles(){
   const c={bad:0,warn:0,ok:0};DOCS.forEach(x=>c[docCls(x.d)]++);
   const t2=`<button class="tile ${V.sec==='docs'?'on':''}" onclick="go('docs')"><div class="n">المستندات والإقامات</div><div class="v">${c.bad?'🔴 '+c.bad+' ':''}${c.warn?'🟡 '+c.warn+' ':''}${c.ok?'🟢 '+c.ok:''}</div><div class="h">${c.bad?'فيه مستندات محتاجة تجديد خلال شهر':c.warn?'فيه مستندات هتنتهي خلال ٣ شهور':'كل المستندات سارية'}</div></button>`;
   return t1+t2}
+function calcTile(){return `<button class="tile ${V.sec==='calc'?'on':''}" onclick="go('calc')"><div class="n">حاسبة التسعير</div><div class="v">🧮</div><div class="h">من التكلفة لسعر البيع أو العكس</div></button>`}
+let CM='cost';
+const f3=n=>isFinite(n)?(Math.round(n*1000)/1000).toLocaleString('en-US',{minimumFractionDigits:3,maximumFractionDigits:3}):'—';
+function pctIn(k,d){const v=num(S[k]);return Math.round((v||d)*1000)/10}
+function renderCalc(){
+  return `<h2>حاسبة التسعير</h2><p class="sub">اكتب المبلغ والحاسبة تطلع التفصيل. النسب تقدر تغيّرها لأي حالة.</p>
+  <div class="chips"><button class="chip ${CM==='cost'?'on':''}" onclick="CM='cost';renderPanel()">عندي التكلفة</button><button class="chip ${CM==='price'?'on':''}" onclick="CM='price';renderPanel()">عندي سعر البيع</button></div>
+  <div class="cgrid"><label class="lbl">${CM==='cost'?'التكلفة':'سعر البيع'} (${esc(CUR)})<input id="c_amt" type="number" inputmode="decimal" step="any" min="0" oninput="calc()"></label>
+  <label class="lbl">نسبة العمولة %<input id="c_com" type="number" inputmode="decimal" step="any" value="${pctIn('نسبة العمولة',0.35)}" oninput="calc()"></label>
+  <label class="lbl">نسبة الربح على التكلفة %<input id="c_pro" type="number" inputmode="decimal" step="any" value="${pctIn('نسبة الربح على التكلفة',1.5)}" oninput="calc()"></label></div>
+  <div id="c_out"></div>`}
+function calc(){
+  const a=parseFloat(document.getElementById('c_amt').value),c=(parseFloat(document.getElementById('c_com').value)||0)/100,pr=(parseFloat(document.getElementById('c_pro').value)||0)/100,o=document.getElementById('c_out');
+  if(!(a>0)){o.innerHTML='';return}
+  if(c>=1){o.innerHTML='<p class="warnmsg">نسبة العمولة لازم تبقى أقل من 100%.</p>';return}
+  let P,C;if(CM==='cost'){C=a;P=C*(1+pr)/(1-c)}else{P=a;C=P*(1-c)/(1+pr)}
+  const com=P*c,net=P-com,pro=net-C,hl=CM==='cost'?'P':'C';
+  o.innerHTML=`<div class="ctab">
+   <div class="${hl==='P'?'hl':''}">سعر البيع</div><div class="num ${hl==='P'?'hl':''}">${f3(P)}</div>
+   <div>العمولة ${+(c*100).toFixed(2)}%</div><div class="num">(${f3(com)})</div>
+   <div class="tot">صافي المبيعات</div><div class="num tot">${f3(net)}</div>
+   <div>الربح ${+(pr*100).toFixed(2)}%</div><div class="num">${f3(pro)}</div>
+   <div class="${hl==='C'?'hl':''}">التكلفة</div><div class="num ${hl==='C'?'hl':''}">${f3(C)}</div></div>
+   <p class="sub">${CM==='cost'?`يعني سعر البيع = التكلفة × ${f3(P/C)}`:`يعني التكلفة = ${pct(C/P)} من سعر البيع`} · صافي ربحكم من سعر البيع ${pct(pro/P)}</p>`}
 function renderObl(){
   const f=futO(),ms=[...new Set(f.map(o=>o.k))].sort();
   let h=`<h2>الالتزامات القادمة</h2><p class="sub">كل اللي هيتدفع بعد ${mname(curK())} · التزامات الشهر الحالي في الكارت اللي فوق</p>`;
@@ -223,6 +251,7 @@ function pickK(k){V.k=k;renderPanel()}
 
 function renderPanel(){
   const id=V.sec,s=SECS[id],last=M[M.length-1];
+  if(id==='calc'){document.getElementById('panel').innerHTML=renderCalc();if(chart){chart.destroy();chart=null}setTimeout(()=>{const i=document.getElementById('c_amt');i&&i.focus()},50);return}
   if(id==='docs'){document.getElementById('panel').innerHTML=renderDocs();if(chart){chart.destroy();chart=null}return}
   if(id==='obl'){document.getElementById('panel').innerHTML=renderObl();drawObl();return}
   const years=[...new Set(M.map(r=>+r.k.slice(0,4)))].sort((a,b)=>b-a);
