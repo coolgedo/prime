@@ -135,7 +135,6 @@ async function load(fromLogin){
     DOCS=(await tab('المستندات').catch(()=>[])).map(r=>({type:(r['النوع']||'').trim(),name:(r['الاسم']||'').trim(),d:ymd(r['تاريخ الانتهاء']),v:num(r['تكلفة التجديد']),note:(r['ملاحظة']||'').trim()})).filter(x=>x.d&&(x.name||x.type)).sort((a,b)=>a.d.localeCompare(b.d));
     const ck=curK();DOCS.forEach(x=>{if(!x.v)return;const late=x.d.slice(0,7)<ck;O.push({k:late?ck:x.d.slice(0,7),item:'تجديد '+(x.type||'')+(x.name?' - '+x.name:'')+(late?' (منتهي '+dname(x.d)+')':''),type:'مستندات وإقامات',v:x.v,doc:1})});
     M.forEach(r=>{r.other=E.filter(x=>x.k===r.k).reduce((a,x)=>a+x.v,0);r.gross=r.sales-r.cogs;r.net=r.gross-r.sal-r.other});
-    if(!M.length)throw new Error('empty');
     render();
   }catch(err){document.getElementById('asof').textContent='';document.getElementById('panel').innerHTML='<div class="msg">تعذر الاتصال بالبيانات. اتأكد من الإنترنت وجرّب تاني.</div>';console.error(err)}
 }
@@ -172,6 +171,8 @@ function render(){
   const last=M[M.length-1];
   document.getElementById('title').textContent=S['اسم المشروع']||'لوحة المتابعة المالية';
   document.title=document.getElementById('title').textContent;
+  if(!M.length){document.getElementById('asof').textContent='';['status','tiles'].forEach(i=>document.getElementById(i).innerHTML='');
+    document.getElementById('panel').innerHTML='<div class="msg">اللوحة جاهزة ✅<br>البيانات الحقيقية بتتسجل دلوقتي، وهتظهر هنا أول ما تتدخل.</div>';return}
   document.getElementById('asof').textContent='آخر تحديث للبيانات: '+dname(Object.keys(DATEKEY).map(i=>asOf(i,latestFor(i))).sort().pop())+' · كل قسم مكتوب جنبه تاريخه';
   renderStatus(latestFor('bank'));
   document.getElementById('tiles').innerHTML=secs().map(([id,s])=>{const L=latestFor(id),y=L.k.slice(0,4);let v,hint,chg='';
