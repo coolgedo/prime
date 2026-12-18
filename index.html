@@ -63,7 +63,7 @@ button:focus-visible{outline:3px solid var(--green);outline-offset:2px}
 .btn{font:inherit;font-weight:600;width:100%;padding:10px;border:0;border-radius:10px;background:var(--green);color:#fff;cursor:pointer}.btn:disabled{opacity:.6}
 .warnmsg{background:var(--amberbg);color:var(--amber);border-radius:10px;padding:8px 12px;font-size:.9rem}
 .mo{border-top:1px solid var(--line);padding:10px 0}.mo summary{display:flex;justify-content:space-between;cursor:pointer;font-weight:600}
-.mo .rows{display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-size:.92rem;margin-top:8px}.mo .rows .num{text-align:left}.mo summary{color:var(--ink);font-size:1rem}
+.mo .rows{display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-size:.92rem;margin-top:8px}.mo .rows .num{text-align:left}.mo summary{color:var(--ink);font-size:1rem}.mo .rows .tot{font-weight:700;border-top:1px solid var(--line);padding-top:6px}
 .dg{font-size:.95rem;margin:16px 0 6px;color:var(--muted)}
 .doc{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;margin-bottom:6px;border-inline-start:4px solid}
 .doc .h{font-size:.82rem;color:var(--muted);margin-top:2px}
@@ -255,7 +255,7 @@ function renderObl(){
   const mx=Math.max(...ms.map(k=>f.filter(o=>o.k===k).reduce((a,o)=>a+o.v,0)),1);
   h+=`<div class="chart"><canvas id="cv"></canvas></div>`;
   return h+ms.map(k=>{const l=f.filter(o=>o.k===k),t=l.reduce((a,o)=>a+o.v,0);
-    return `<details class="mo"><summary><span>${mname(k)}</span><b class="num">${fmt(t)}</b></summary><div class="rows">${l.map(o=>`<div>${esc(o.item)} <small>(${esc(o.type)})</small></div><div class="num">${fmt(o.v)}</div>`).join('')}</div></details>`}).join('')}
+    return `<details class="mo" open><summary><span>${mname(k)} <small>(${l.length} بند)</small></span><b class="num">${fmt(t)}</b></summary><div class="rows">${l.map((o,i)=>`<div>${i+1}. ${esc(o.item)} <small>(${esc(o.type)})</small></div><div class="num">${fmt(o.v)}</div>`).join('')}<div class="tot">الإجمالي</div><div class="num tot">${fmt(t)}</div></div></details>`}).join('')}
 function renderDocs(){
   let h=`<h2>المستندات والإقامات</h2><p class="sub">🔴 منتهي أو فاضل شهر أو أقل · 🟡 فاضل أقل من ٣ شهور · 🟢 أكتر من ٣ شهور</p>`;
   const groups=[...new Set([...DOCTYPES,...DOCS.map(x=>x.type)])].filter(t=>DOCS.some(x=>x.type===t));
