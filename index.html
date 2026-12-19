@@ -142,8 +142,8 @@ async function load(fromLogin){
     ITEMS=(await tab('الأصناف').catch(()=>[])).map(r=>({name:(r['الصنف']||'').trim(),qty:num(r['الكمية']),v:num(r['قيمة التكلفة']),d:ymd(r['تاريخ الانتهاء']),slow:/^(نعم|ا?يوه|yes|y|✓)$/i.test((r['بطيء الحركة']||'').trim()),act:(r['الإجراء']||'').trim(),note:(r['ملاحظة']||'').trim()})).filter(x=>x.name);
     M.forEach(r=>{r.other=E.filter(x=>x.k===r.k).reduce((a,x)=>a+x.v,0);r.gross=r.sales-r.cogs;r.net=r.gross-r.sal-r.other});
     AP=buildAP(await tab('الموردين').catch(()=>[]),await tab('حركة الموردين').catch(()=>[]));
-    if(AP){const ck2=curK(),g={};AP.open.forEach(x=>{const late=x.due.slice(0,7)<ck2,k=(late?ck2:x.due.slice(0,7))+'|'+x.sup+(late?' (متأخر)':'');g[k]=(g[k]||0)+x.rem});
-      Object.entries(g).forEach(([k,v])=>{const [m,item]=k.split('|');O.push({k:m,item,type:'موردين',v,ap:1})});
+    if(AP){const ck2=curK(),g={},pr={};AP.open.forEach(x=>{const late=x.due.slice(0,7)<ck2,k=(late?ck2:x.due.slice(0,7))+'|'+x.sup+(late?' (متأخر)':'');g[k]=(g[k]||0)+x.rem;if(x.prio)pr[k]=1});
+      Object.entries(g).forEach(([k,v])=>{const [m,item]=k.split('|');O.push({k:m,item:(pr[k]?'🔴 ':'')+item,type:pr[k]?'موردين أولوية':'موردين',v,ap:1,prio:!!pr[k]})});
       if(M.length){const L=M[M.length-1];if(!L.sup)L.sup=AP.total}}
     if(ITEMS.length&&M.length){const L=M[M.length-1];if(!L.exp)L.exp=ITEMS.filter(x=>x.d&&daysTo(x.d)<=90).reduce((a,x)=>a+x.v,0)}
     render();
@@ -204,7 +204,7 @@ function renderStatus(last){
   const cls=gap<0?'bad':gap<tOut*safe?'warn':'ok';
   const head={ok:'🟢 وضع آمن',warn:'🟡 تحذير: الرصيد يغطي بفارق بسيط',bad:'🔴 الرصيد لا يغطي الالتزامات'}[cls];
   const line=gap<0?`محتاجين مبيعات نقدية أو تمويل بقيمة <span class="num">${fmt(-gap)}</span> قبل نهاية ${mname(nk)}`:`يتبقى بعد السداد <span class="num">${fmt(gap)}</span>`;
-  const byType={};out.forEach(o=>byType[o.type]=(byType[o.type]||0)+o.v);
+  const oRank=o=>o.ap?(o.prio?1:2):0;out.sort((a,b)=>oRank(a)-oRank(b));list.sort((a,b)=>oRank(a)-oRank(b));const byType={};out.forEach(o=>byType[o.type]=(byType[o.type]||0)+o.v);
   el.innerHTML=`<div class="status ${cls}"><h2>التزامات ${mname(nk)}</h2><div class="big">${head}</div><div>${line}</div>
    <div class="rows"><div>رصيد البنك حتى ${dname(asOf('bank',last))}</div><div class="num">${fmt(last.bank)}</div>
    ${tIn?`<div>تحصيل متوقع</div><div class="num">+ ${fmt(tIn)}</div>`:''}
@@ -226,7 +226,7 @@ const BUCKETS=['لم يستحق','متأخر 1–30','31–60','61–90','أكث
 const addDays=(d,n)=>{const t=new Date(d+'T00:00:00');t.setDate(t.getDate()+n);return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')};
 const bucketOf=due=>{const o=-daysTo(due);return o<=0?0:o<=30?1:o<=60?2:o<=90?3:4};
 function buildAP(sr,mr){
-  const sup={};sr.forEach(r=>{const n=(r['المورد']||'').trim();if(!n)return;const cash=/كاش|cash/i.test(r['طريقة الدفع']||'');const dd=num(r['مدة السداد (يوم)']);sup[n]={name:n,cash,days:dd||(cash?30:90),link:(r['رابط الكشف']||'').trim(),note:(r['ملاحظة']||'').trim()}});
+  const sup={};sr.forEach(r=>{const n=(r['المورد']||'').trim();if(!n)return;const cash=/كاش|cash/i.test(r['طريقة الدفع']||'');const dd=num(r['مدة السداد (يوم)']);sup[n]={name:n,prio:/^(نعم|ا?يوه|yes|y|✓)$/i.test((r['أولوية']||'').trim()),cash,days:dd||(cash?30:90),link:(r['رابط الكشف']||'').trim(),note:(r['ملاحظة']||'').trim()}});
   const mv=mr.map(r=>({d:ymd(r['التاريخ']),sup:(r['المورد']||'').trim(),type:(r['النوع']||'').trim(),no:(r['رقم المستند']||'').trim(),v:num(r['المبلغ']),note:(r['ملاحظة']||'').trim()})).filter(x=>x.sup&&x.d&&x.v);
   if(!Object.keys(sup).length&&!mv.length)return null;
   mv.forEach(x=>{if(!sup[x.sup])sup[x.sup]={name:x.sup,cash:false,days:90,link:'',note:''}});
@@ -236,12 +236,12 @@ function buildAP(sr,mr){
     const inv=m.filter(x=>!/سداد|مرتجع|دفع|خصم/.test(x.type)).map(x=>({...x,rem:x.v,due:addDays(x.d,S.days)}));
     let cr=m.filter(x=>/سداد|مرتجع|دفع|خصم/.test(x.type)).reduce((a,x)=>a+x.v,0);
     const paid=cr;for(const x of inv){const t=Math.min(x.rem,cr);x.rem=Math.round((x.rem-t)*1000)/1000;cr-=t;if(cr<=0)break}
-    const o=inv.filter(x=>x.rem>0.0005),b=[0,0,0,0,0];o.forEach(x=>{x.sup=S.name;b[bucketOf(x.due)]+=x.rem;open.push(x)});
+    const o=inv.filter(x=>x.rem>0.0005),b=[0,0,0,0,0];o.forEach(x=>{x.sup=S.name;x.prio=S.prio;b[bucketOf(x.due)]+=x.rem;open.push(x)});
     const bal=o.reduce((a,x)=>a+x.rem,0)-Math.max(cr,0);
     const lastPay=m.filter(x=>/سداد|دفع/.test(x.type)).map(x=>x.d).pop()||'';
     list.push({...S,bal,b,open:o,lastPay,paid,invTotal:inv.reduce((a,x)=>a+x.v,0)});
   });
-  list.sort((a,b)=>b.bal-a.bal);
+  list.sort((a,b)=>(b.prio-a.prio)||(b.bal-a.bal));
   const B=[0,0,0,0,0];list.forEach(S=>S.b.forEach((v,i)=>B[i]+=v));
   return {list,open,B,total:list.reduce((a,S)=>a+S.bal,0),late:B.slice(1).reduce((a,v)=>a+v,0)}}
 function apTile(){if(!AP)return '';return `<button class="tile ${V.sec==='ap'?'on':''}" onclick="go('ap')"><div class="n">حسابات الموردين</div><div class="v num">${fmt(AP.total)}</div><div class="h">${AP.late>0.0005?'🔴 متأخر: '+fmt(AP.late):'🟢 مفيش متأخرات'} · ${AP.list.length} مورد</div></button>`}
@@ -249,7 +249,7 @@ function renderAP(){
   const A=AP,cls=['ok','warn','warn','bad','bad'];
   let h=`<h2>حسابات الموردين</h2><p class="sub">الرصيد = الفواتير − السداد والمرتجعات · السداد بيتخصم من أقدم فاتورة · كاش = 30 يوم، آجل = 90 يوم من تاريخ الفاتورة</p>`;
   h+=`<div class="aging">${BUCKETS.map((n,i)=>`<div class="ag ${A.B[i]>0.0005?cls[i]:''}"><div class="an">${n}</div><div class="av num">${fmt(A.B[i])}</div></div>`).join('')}<div class="ag tot"><div class="an">الإجمالي</div><div class="av num">${fmt(A.total)}</div></div></div>`;
-  h+=A.list.map(S=>`<details class="mo sup"><summary><span>${esc(S.name)} <small>(${S.cash?'كاش':'آجل'} · ${S.days} يوم)</small></span><b class="num">${fmt(S.bal)}</b></summary>
+  h+=A.list.map(S=>`<details class="mo sup"><summary><span>${S.prio?'🔴 ':''}${esc(S.name)} <small>${S.prio?'أولوية · ':''}(${S.cash?'كاش':'آجل'} · ${S.days} يوم)</small></span><b class="num">${fmt(S.bal)}</b></summary>
     <div class="agmini">${BUCKETS.map((n,i)=>S.b[i]>0.0005?`<span class="chip ${cls[i]}">${n}: ${fmt(S.b[i])}</span>`:'').join('')||'<span class="chip ok">مفيش فواتير مفتوحة</span>'}</div>
     ${S.open.length?`<div class="rows">${S.open.map((x,i)=>{const o=-daysTo(x.due);return `<div>${i+1}. فاتورة ${esc(x.no||'—')} · ${dname(x.d)}<br><small>تستحق ${dname(x.due)} · ${o>0?'متأخرة '+o+' يوم':o===0?'بتستحق النهارده':'باقي '+(-o)+' يوم'}${x.rem<x.v-0.0005?' · متبقي من '+fmt(x.v):''}</small></div><div class="num">${fmt(x.rem)}</div>`}).join('')}</div>`:''}
     <p class="sub">${S.lastPay?'آخر سداد: '+dname(S.lastPay)+' · ':''}${S.link?`<a href="${esc(S.link)}" target="_blank" rel="noopener">📎 كشف الحساب</a>`:''}${S.note?' · '+esc(S.note):''}</p></details>`).join('');
@@ -295,7 +295,7 @@ function renderObl(){
   if(!ms.length)return h+'<p>مفيش التزامات مسجلة للشهور الجاية.</p>';
   const mx=Math.max(...ms.map(k=>f.filter(o=>o.k===k).reduce((a,o)=>a+o.v,0)),1);
   h+=`<div class="chart"><canvas id="cv"></canvas></div>`;
-  return h+ms.map(k=>{const l=f.filter(o=>o.k===k),t=l.reduce((a,o)=>a+o.v,0);
+  return h+ms.map(k=>{const l=f.filter(o=>o.k===k).sort((a,b)=>(a.ap?(a.prio?1:2):0)-(b.ap?(b.prio?1:2):0)),t=l.reduce((a,o)=>a+o.v,0);
     return `<details class="mo" open><summary><span>${mname(k)} <small>(${l.length} بند)</small></span><b class="num">${fmt(t)}</b></summary><div class="rows">${l.map((o,i)=>`<div>${i+1}. ${esc(o.item)} <small>(${esc(o.type)})</small></div><div class="num">${fmt(o.v)}</div>`).join('')}<div class="tot">الإجمالي</div><div class="num tot">${fmt(t)}</div></div></details>`}).join('')}
 function renderDocs(){
   let h=`<h2>المستندات والإقامات</h2><p class="sub">🔴 منتهي أو فاضل شهر أو أقل · 🟡 فاضل أقل من ٣ شهور · 🟢 أكتر من ٣ شهور</p>`;
