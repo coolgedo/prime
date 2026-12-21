@@ -196,6 +196,10 @@ async function load(fromLogin){
     O=o.map(r=>({k:ym(r['الشهر']),item:r['البند'].trim(),type:r['النوع'].trim(),v:num(r['المبلغ'])})).filter(r=>r.k);
     DOCS=(await tab('المستندات').catch(()=>[])).map(r=>({type:(r['النوع']||'').trim(),name:(r['الاسم']||'').trim(),d:ymd(r['تاريخ الانتهاء']),v:num(r['تكلفة التجديد']),note:(r['ملاحظة']||'').trim()})).filter(x=>x.d&&(x.name||x.type)).sort((a,b)=>a.d.localeCompare(b.d));
     const ck=curK();DOCS.forEach(x=>{if(!x.v)return;const late=x.d.slice(0,7)<ck;O.push({k:late?ck:x.d.slice(0,7),item:'تجديد '+(x.type||'')+(x.name?' - '+x.name:'')+(late?' (منتهي '+dname(x.d)+')':''),type:'مستندات وإقامات',v:x.v,doc:1})});
+    {const RS=num(S['الرواتب الشهرية']),RR=num(S['الإيجار الشهري']),RN=Math.max(1,num(S['عدد شهور الالتزامات'])||3);let k=ck;
+     for(let i=0;i<=RN;i++){if(RS&&!O.some(o=>o.k===k&&/رواتب/.test(o.type)))O.push({k,item:'رواتب '+mname(k),type:'رواتب',v:RS,rec:1});
+       if(RR&&i>0&&!O.some(o=>o.k===k&&/إيجار|ايجار/.test(o.type+' '+o.item)))O.push({k,item:'إيجار '+mname(k)+' (أول الشهر)',type:'إيجار',v:RR,rec:1});
+       let y=+k.slice(0,4),m=+k.slice(5)+1;if(m>12){m=1;y++}k=y+'-'+String(m).padStart(2,'0')}}
     DAY=(await tab('المبيعات اليومية').catch(()=>[])).map(r=>{const o={d:ymd(r['التاريخ']),kn:num(r['كي نت']),ln:num(r['Link']),ca:num(r['كاش']),cost:num(r['التكلفة']),n:num(r['عدد الفواتير']),disc:num(r['الخصومات']),note:(r['ملاحظة']||'').trim()};o.tot=o.kn+o.ln+o.ca;return o}).filter(x=>x.d).sort((a,b)=>b.d.localeCompare(a.d));
     DEP=(await tab('الإيداعات').catch(()=>[])).map(r=>({d:ymd(r['التاريخ']),t:(r['النوع']||'').trim(),v:num(r['المبلغ']),fee:num(r['عمولة البنك']),note:(r['ملاحظة']||'').trim()})).filter(x=>x.d&&(x.v||x.fee));
     SALEI=parseSaleI(await tab('مبيعات الأصناف').catch(()=>[]));
@@ -327,10 +331,13 @@ function renderStatus(last){
 }
 
 const DOCTYPES=['ترخيص الصيدلية','ترخيص دكتور','مزاولة مهنة','اعتماد توقيع','إقامة'];
+const OBC=[['sal','الرواتب'],['rent','الإيجار'],['supP','موردين أولوية'],['sup','موردين آخرين'],['doc','تجديد الإقامات والتراخيص'],['oth','أخرى']];
+const oCat=o=>o.ap?(o.prio?'supP':'sup'):o.doc||/إقام|اقام|ترخيص|تراخيص/.test(o.type)?'doc':/رواتب/.test(o.type)?'sal':/إيجار|ايجار/.test(o.type+' '+o.item)?'rent':'oth';
 function futO(){const ck=curK();return O.filter(o=>o.k>ck&&o.type!=='تحصيل متوقع')}
 function extraTiles(){
   const f=futO(),tot=f.reduce((a,o)=>a+o.v,0),ms=[...new Set(f.map(o=>o.k))].sort();
-  const t1=`<button class="tile ${V.sec==='obl'?'on':''}" onclick="go('obl')"><div class="n">الالتزامات القادمة</div><div class="v num">${fmt(tot)}</div><div class="h">${ms.length?'من '+mname(ms[0])+' إلى '+mname(ms[ms.length-1]):'لا توجد التزامات بعد هذا الشهر'}</div></button>`;
+  const ck=curK(),cur=O.filter(o=>o.k===ck&&o.type!=='تحصيل متوقع').reduce((a,o)=>a+o.v,0);
+  const t1=`<button class="tile ${V.sec==='obl'?'on':''}" onclick="go('obl')"><div class="n">الالتزامات</div><div class="v num">${fmt(cur+tot)}</div><div class="h">${mname(ck)}: ${fmt(cur)}${ms.length?' · القادمة حتى '+mname(ms[ms.length-1])+': '+fmt(tot):''}</div></button>`;
   if(!DOCS.length)return {obl:t1};
   const c={bad:0,warn:0,ok:0};DOCS.forEach(x=>c[docCls(x.d)]++);
   const t2=`<button class="tile ${V.sec==='docs'?'on':''}" onclick="go('docs')"><div class="n">المستندات والإقامات</div><div class="v">${c.bad?'<i class="sd r"></i> '+c.bad+' ':''}${c.warn?'<i class="sd y"></i> '+c.warn+' ':''}${c.ok?'<i class="sd g"></i> '+c.ok:''}</div><div class="h">${c.bad?'توجد مستندات تحتاج إلى تجديد خلال شهر':c.warn?'توجد مستندات تنتهي خلال ٣ أشهر':'كل المستندات سارية'}</div></button>`;
@@ -482,13 +489,17 @@ function calc(){
    <div class="${hl==='C'?'hl':''}">التكلفة</div><div class="num ${hl==='C'?'hl':''}">${f3(C)}</div></div>
    <p class="sub">${CM==='cost'?`يعني سعر البيع = التكلفة × ${f3(P/C)}`:`يعني التكلفة = ${pct(C/P)} من سعر البيع`} · صافي ربحكم من سعر البيع ${pct(pro/P)}</p>`}
 function renderObl(){
-  const f=futO(),ms=[...new Set(f.map(o=>o.k))].sort();
-  let h=`<h2>الالتزامات القادمة</h2><p class="sub">كل ما سيُدفع بعد ${mname(curK())} · التزامات الشهر الحالي في البطاقة أعلاه</p>`;
-  if(!ms.length)return h+'<p>لا توجد التزامات مسجلة للأشهر القادمة.</p>';
-  const mx=Math.max(...ms.map(k=>f.filter(o=>o.k===k).reduce((a,o)=>a+o.v,0)),1);
+  const ck=curK(),all=O.filter(o=>o.k>=ck&&o.type!=='تحصيل متوقع'),ms=[...new Set(all.map(o=>o.k))].sort();
+  let h=`<h2>الالتزامات</h2><p class="sub">من ${mname(ck)} إلى ${ms.length?mname(ms[ms.length-1]):mname(ck)} · الرواتب والإيجار يتكرران تلقائيًا من الإعدادات (الإيجار أول كل شهر) · اضغط على أي بند لعرض تفاصيله</p>`;
+  if(!all.length)return h+'<p>لا توجد التزامات مسجلة.</p>';
+  const tot=all.reduce((a,o)=>a+o.v,0);
+  h+=`<div class="aging">${OBC.map(([c,n])=>{const L=all.filter(o=>oCat(o)===c);if(!L.length)return '';const t=L.reduce((a,o)=>a+o.v,0),tc=L.filter(o=>o.k===ck).reduce((a,o)=>a+o.v,0);return `<button class="ag ${c==='supP'?'bad':''} ${OBF===c?'sel':''}" onclick="OBF=OBF==='${c}'?'all':'${c}';renderPanel()"><div class="an">${n}</div><div class="av num">${fmt(t)}</div><div class="an">${mname(ck).split(' ')[0]}: ${fmt(tc)}</div></button>`}).join('')}<div class="ag tot"><div class="an">الإجمالي</div><div class="av num">${fmt(tot)}</div></div></div>`;
   h+=`<div class="chart"><canvas id="cv"></canvas></div>`;
-  return h+ms.map(k=>{const l=f.filter(o=>o.k===k).sort((a,b)=>(a.ap?(a.prio?1:2):0)-(b.ap?(b.prio?1:2):0)),t=l.reduce((a,o)=>a+o.v,0);
-    return `<details class="mo" open><summary><span>${mname(k)} <small>(${l.length} بند)</small></span><b class="num">${fmt(t)}</b></summary><div class="rows">${l.map((o,i)=>`<div>${i+1}. ${o.pm?'<i class="sd r"></i>':''}<bdi>${esc(o.item)}</bdi> <small>(${esc(o.type)})</small></div><div class="num">${fmt(o.v)}</div>`).join('')}<div class="tot">الإجمالي</div><div class="num tot">${fmt(t)}</div></div></details>`}).join('')}
+  const F=OBF==='all'?all:all.filter(o=>oCat(o)===OBF);
+  if(OBF!=='all')h+=`<h3 class="dg">${OBC.find(x=>x[0]===OBF)[1]} · <a href="#" onclick="OBF='all';renderPanel();return false">عرض الكل</a></h3>`;
+  return h+[...new Set(F.map(o=>o.k))].sort().map((k,mi)=>{const l=F.filter(o=>o.k===k).sort((a,b)=>OBC.findIndex(x=>x[0]===oCat(a))-OBC.findIndex(x=>x[0]===oCat(b))),t=l.reduce((a,o)=>a+o.v,0);
+    return `<details class="mo" ${mi<2?'open':''}><summary><span>${mname(k)}${k===ck?' <small>(الشهر الحالي)</small>':''} <small>(${l.length} بند)</small></span><b class="num">${fmt(t)}</b></summary><div class="rows">${l.map((o,i)=>`<div>${i+1}. ${o.pm?'<i class="sd r"></i>':''}<bdi>${esc(o.item)}</bdi> <small>(${OBC.find(x=>x[0]===oCat(o))[1]}${o.rec?' · متكرر':''})</small></div><div class="num">${fmt(o.v)}</div>`).join('')}<div class="tot">الإجمالي</div><div class="num tot">${fmt(t)}</div></div></details>`}).join('')}
+let OBF='all';
 function renderDocs(){
   let h=`<h2>المستندات والإقامات</h2><p class="sub"><i class="sd r"></i> منتهٍ أو متبقٍ شهر أو أقل · <i class="sd y"></i> متبقٍ أقل من ٣ أشهر · <i class="sd g"></i> أكثر من ٣ أشهر</p>`;
   const groups=[...new Set([...DOCTYPES,...DOCS.map(x=>x.type)])].filter(t=>DOCS.some(x=>x.type===t));
@@ -553,10 +564,10 @@ function detail(id,r){
 
 function drawObl(){
   if(chart){chart.destroy();chart=null}const cv=document.getElementById('cv');if(!window.Chart||!cv)return;
-  const f=futO(),ms=[...new Set(f.map(o=>o.k))].sort(),types=[...new Set(f.map(o=>o.type))];
+  const ck=curK(),f0=O.filter(o=>o.k>=ck&&o.type!=='تحصيل متوقع'),f=OBF==='all'?f0:f0.filter(o=>oCat(o)===OBF),ms=[...new Set(f.map(o=>o.k))].sort(),types=OBC.filter(c=>f.some(o=>oCat(o)===c[0]));
   const green=css('--green'),ink=css('--muted'),line=css('--line'),pal=[green,'#3B82A0','#A8650F','#8A6BB8','#B23A3A','#5D726D'];
   const ax={ticks:{color:ink,font:{family:'IBM Plex Sans Arabic'}},grid:{color:line},stacked:true};
-  chart=new Chart(cv,{type:'bar',data:{labels:ms.map(k=>MONTHS[+k.slice(5)-1].slice(0,5)+' '+k.slice(2,4)),datasets:types.map((t,i)=>({label:t,data:ms.map(k=>f.filter(o=>o.k===k&&o.type===t).reduce((a,o)=>a+o.v,0)),backgroundColor:pal[i%pal.length]}))},
+  chart=new Chart(cv,{type:'bar',data:{labels:ms.map(k=>[MONTHS[+k.slice(5)-1],k.slice(0,4)]),datasets:types.map(([c,n],i)=>({label:n,data:ms.map(k=>f.filter(o=>o.k===k&&oCat(o)===c).reduce((a,o)=>a+o.v,0)),backgroundColor:pal[i%pal.length]}))},
     options:{maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{color:ink,font:{family:'IBM Plex Sans Arabic'}}},tooltip:{callbacks:{label:c=>' '+c.dataset.label+': '+fmt(c.parsed.y)}}},scales:{x:Object.assign({reverse:true},ax),y:Object.assign({position:'right'},ax)}}})}
 function css(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim()}
 function drawChart(id){
