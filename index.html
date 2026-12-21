@@ -57,7 +57,11 @@ details{margin-top:8px}summary{cursor:pointer;color:var(--muted);font-size:.9rem
 button:focus-visible{outline:3px solid var(--green);outline-offset:2px}
 .hd{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
 .outb{font:inherit;font-size:.85rem;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer}
-.login{max-width:380px;margin:20px auto}.login h2{margin:0 0 4px}
+.login{max-width:380px;margin:0 auto;min-height:calc(100svh - 230px);display:flex;flex-direction:column;justify-content:center}
+.pwrap{position:relative;display:block}.pwrap input{padding-left:44px!important}
+.eye{position:absolute;left:6px;top:50%;transform:translateY(-50%);margin-top:2px;border:0;background:none;font-size:1.15rem;cursor:pointer;padding:6px;line-height:1}
+.forgot{margin:14px 0 0;font-size:.85rem;color:var(--muted);text-align:center}
+.lfoot{display:flex;align-items:center;justify-content:center;gap:6px;margin:28px 0 0;font-size:.78rem;color:#0E2148;opacity:.75}.lfoot img{width:28px}.login h2{margin:0 0 4px}
 .lbl{display:block;font-size:.88rem;color:var(--muted);margin:12px 0}
 .lbl input{display:block;width:100%;margin-top:4px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 10px}
 .chk{display:flex;align-items:center;gap:8px;font-size:.9rem;margin-bottom:12px}
@@ -92,7 +96,7 @@ button:focus-visible{outline:3px solid var(--green);outline-offset:2px}
 .cbar .tr{height:12px;border-radius:6px;background:var(--line);overflow:hidden;position:relative}.cbar .tr i{display:block;height:100%;background:var(--green);opacity:.35}.cbar .tr b{position:absolute;top:0;inset-inline-start:0;height:100%;background:var(--green)}
 .more{font:inherit;width:100%;margin-top:6px;padding:9px;border-radius:10px;border:1px dashed var(--line);background:transparent;color:var(--green);cursor:pointer;font-weight:600}
 .brandtag{display:flex;justify-content:flex-start;align-items:center;gap:6px;margin:4px 0 0;font-size:.82rem;font-weight:700;letter-spacing:.2px;color:#0E2148}
-.brandtag img{width:40px;height:auto}
+.brandtag img{width:56px;height:auto}
 #splash{position:fixed;inset:0;z-index:999;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.5vh;transition:opacity .6s ease;cursor:pointer;overflow:hidden}
 #splash img{opacity:0}
 #splash .sp-e{width:min(94vw,84vh*.896);max-height:84vh;object-fit:contain}
@@ -153,9 +157,9 @@ function sset(k,remember){try{(remember?localStorage:sessionStorage).setItem(KEY
 function sclear(){try{localStorage.removeItem(KEYSTORE);sessionStorage.removeItem(KEYSTORE)}catch(e){}}
 function loginView(msg){window.spReady&&spReady();['tabs','status','tiles'].forEach(i=>document.getElementById(i).innerHTML='');document.getElementById('asof').textContent='';document.getElementById('out').style.display='none';
   document.getElementById('panel').innerHTML=`<div class="login"><h2>الدخول للوحة</h2><p class="sub">هذه اللوحة خاصة. أدخل كلمة المرور لعرض البيانات.</p>
-  <form onsubmit="event.preventDefault();tryLogin()"><label class="lbl">كلمة المرور<input type="password" id="pw" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" dir="ltr" required></label>
-  <label class="chk"><input type="checkbox" id="rem" checked> تذكّرني على هذا الجهاز</label>
-  ${msg?`<p class="warnmsg">${msg}</p>`:''}<button class="btn" type="submit" id="go">دخول</button></form></div>`;
+  <form onsubmit="event.preventDefault();tryLogin()"><label class="lbl">كلمة المرور<span class="pwrap"><input type="password" id="pw" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" dir="ltr" required><button type="button" class="eye" aria-label="إظهار كلمة المرور" onclick="const i=document.getElementById('pw'),h=i.type==='password';i.type=h?'text':'password';this.textContent=h?'🙈':'👁';this.setAttribute('aria-label',h?'إخفاء كلمة المرور':'إظهار كلمة المرور')">👁</button></span></label>
+  <label class="chk"><input type="checkbox" id="rem"> تذكّرني على هذا الجهاز</label>
+  ${msg?`<p class="warnmsg">${msg}</p>`:''}<button class="btn" type="submit" id="go">دخول</button></form><p class="forgot">نسيت كلمة المرور؟ تواصل مع <bdi dir="ltr">Mazeed Finance</bdi></p><p class="lfoot"><img src="eagle-128.png" alt=""><bdi dir="ltr">Mazeed Finance · Growing Together</bdi></p></div>`;
   setTimeout(()=>{const i=document.getElementById('pw');i&&i.focus()},50)}
 async function tryLogin(){const k=document.getElementById('pw').value.trim();const b=document.getElementById('go');b.disabled=true;b.textContent='جارٍ التحقق...';sset(k,document.getElementById('rem').checked);await load(true)}
 function logout(){sclear();RAW={};loginView()}
