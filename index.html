@@ -277,7 +277,7 @@ function render(){
   renderStatus(latestFor('bank'));
   document.getElementById('tabs').innerHTML=TABS.map(t=>`<button class="tb ${V.tab===t.id?'on':''}" role="tab" aria-selected="${V.tab===t.id}" onclick="goTab('${t.id}')"><span class="ic" aria-hidden="true">${t.ic}</span>${t.n}${(()=>{const d=t.id!=='home'&&dotI(t.id);return d?`<span class="dot ${d.bad?'':'w'}" role="button" aria-label="${d.n} تنبيه" onclick="event.stopPropagation();go('${d.sec}')">${d.n}</span>`:''})()}</button>`).join('');
   const st=document.getElementById('status');st.style.display=V.tab==='home'?'':'none';
-  const T=tileMap();
+  let T=tileMap();
   if(V.tab==='home'){
     const L=latestFor('sales'),gp=L.sales?(L.sales-L.cogs)/L.sales:0,dd=invDays();
     document.getElementById('tiles').innerHTML=`<button class="tile" onclick="go('sales')"><div class="n">مبيعات ${mname(L.k)}</div><div class="v num">${fmt(L.sales)}</div><div class="h">حتى ${dname(asOf('sales',L))}</div></button>`+
@@ -286,7 +286,7 @@ function render(){
     document.getElementById('panel').innerHTML=`<h2>تنبيهات</h2><p class="sub">اضغط على أي تنبيه لعرض التفاصيل</p>`+(AL.length?AL.sort((a,b)=>(a.lvl==='bad'?0:1)-(b.lvl==='bad'?0:1)).map(a=>`<button class="al ${a.lvl}" onclick="go('${a.sec}')"><div><b>${a.t}</b><div class="h">${a.h||''}</div></div><div>${a.v?'<b class="num">'+fmt(a.v)+'</b> ':''}<span class="go">‹</span></div></button>`).join(''):'<div class="al ok"><b>✅ لا توجد تنبيهات — كل شيء على ما يرام</b></div>');
     if(chart){chart.destroy();chart=null}return}
   const tb=TABS.find(t=>t.id===V.tab),ids=tb.secs.filter(id=>T[id]);
-  if(!ids.includes(V.sec))V.sec=ids[0];
+  if(!ids.includes(V.sec)){V.sec=ids[0];T=tileMap()}
   document.getElementById('tiles').innerHTML=ids.map(id=>T[id]).join('');
   renderPanel();
 }
@@ -479,7 +479,7 @@ function renderDocs(){
   const groups=[...new Set([...DOCTYPES,...DOCS.map(x=>x.type)])].filter(t=>DOCS.some(x=>x.type===t));
   return h+groups.map(t=>`<h3 class="dg">${esc(t||'أخرى')}</h3>`+DOCS.filter(x=>x.type===t).map(x=>{const n=daysTo(x.d),c=docCls(x.d);
     return `<div class="doc ${c}"><div><b>${esc(x.name||x.type)}</b><div class="h">ينتهي ${dname(x.d)} · ${n<0?'منتهي من '+(-n)+' يوم':n===0?'ينتهي اليوم':'متبقٍ '+n+' يوم'}${x.note?' · '+esc(x.note):''}</div></div><div class="num">${x.v?fmt(x.v):''}</div></div>`}).join('')).join('')}
-function go(sec){V={tab:tabOf(sec),sec,y:null,k:null};render();const t=document.getElementById('tiles');t&&t.scrollIntoView({behavior:'smooth',block:'start'})}
+function go(sec){V={tab:tabOf(sec),sec,y:null,k:null};render();const t=document.getElementById('tiles'),tb=document.getElementById('tabs');if(t)window.scrollTo({top:t.getBoundingClientRect().top+window.scrollY-(tb?tb.offsetHeight:0)-10,behavior:'smooth'})}
 function goTab(t){V={tab:t,sec:null,y:null,k:null};render();window.scrollTo({top:0,behavior:'smooth'})}
 function pickY(y){V.y=y;V.k=null;renderPanel()}
 function pickK(k){V.k=k;renderPanel()}
