@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>لوحة المتابعة المالية</title>
+<title>صيدلية برايم | مزيد للحسابات</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -78,12 +78,13 @@ button:focus-visible{outline:3px solid var(--green);outline-offset:2px}
 .ag.ok{background:var(--okbg)}.ag.warn{background:var(--amberbg)}.ag.bad{background:var(--redbg)}.ag.tot{background:var(--mint)}
 .agmini{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.chip{font-size:.78rem;border-radius:999px;padding:3px 9px;border:1px solid var(--line)}
 .itf{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}.itf .ag{font:inherit;color:inherit;text-align:start;cursor:pointer}.itf .ag.sel{outline:3px solid var(--ink);outline-offset:-1px}
+.brandtag{margin:2px 0 0;font-size:.78rem;font-weight:700;letter-spacing:.2px;color:var(--green)}
 .chip.ok{background:var(--okbg)}.chip.warn{background:var(--amberbg)}.chip.bad{background:var(--redbg)}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <header class="hd"><div><h1 id="title">لوحة المتابعة المالية</h1><p id="asof">جاري تحميل البيانات...</p></div><button id="out" class="outb" onclick="logout()" style="display:none">خروج</button></header>
+  <header class="hd"><div><h1 id="title">صيدلية برايم</h1><p class="brandtag">مزيد للحسابات · <bdi dir="ltr">Mazeed</bdi></p><p id="asof">جاري تحميل البيانات...</p></div><button id="out" class="outb" onclick="logout()" style="display:none">خروج</button></header>
   <section id="status"></section>
   <section class="tiles" id="tiles"></section>
   <section class="panel" id="panel"><div class="msg">جاري التحميل...</div></section>
@@ -182,8 +183,8 @@ const secs=()=>Object.entries(SECS).filter(([,s])=>!s.show||s.show());
 // ---------- render ----------
 function render(){
   const last=M[M.length-1];
-  document.getElementById('title').textContent=S['اسم المشروع']||'لوحة المتابعة المالية';
-  document.title=document.getElementById('title').textContent;
+  document.getElementById('title').textContent=S['اسم المشروع']||'صيدلية برايم';
+  document.title=document.getElementById('title').textContent+' | مزيد للحسابات';
   if(!M.length){document.getElementById('asof').textContent='';['status','tiles'].forEach(i=>document.getElementById(i).innerHTML='');
     document.getElementById('panel').innerHTML='<div class="msg">اللوحة جاهزة ✅<br>البيانات الحقيقية بتتسجل دلوقتي، وهتظهر هنا أول ما تتدخل.</div>';return}
   document.getElementById('asof').textContent='آخر تحديث للبيانات: '+dname(Object.keys(DATEKEY).map(i=>asOf(i,latestFor(i))).sort().pop())+' · كل قسم مكتوب جنبه تاريخه';
