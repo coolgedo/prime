@@ -198,7 +198,7 @@ async function load(fromLogin){
     O=o.map(r=>({k:ym(r['الشهر']),item:r['البند'].trim(),type:r['النوع'].trim(),v:num(r['المبلغ'])})).filter(r=>r.k);
     DOCS=(await tab('المستندات').catch(()=>[])).map(r=>({type:(r['النوع']||'').trim(),name:(r['الاسم']||'').trim(),d:ymd(r['تاريخ الانتهاء']),v:num(r['تكلفة التجديد']),note:(r['ملاحظة']||'').trim()})).filter(x=>x.d&&(x.name||x.type)).sort((a,b)=>a.d.localeCompare(b.d));
     const ck=curK();DOCS.forEach(x=>{if(!x.v)return;const late=x.d.slice(0,7)<ck;O.push({k:late?ck:x.d.slice(0,7),item:'تجديد '+(x.type||'')+(x.name?' - '+x.name:'')+(late?' (منتهي '+dname(x.d)+')':''),type:'مستندات وإقامات',v:x.v,doc:1})});
-    {const RS=num(S['الرواتب الشهرية']),RR=num(S['الإيجار الشهري']),RN=Math.max(1,num(S['عدد شهور الالتزامات'])||3);let k=ck;
+    {const nd=v=>/^\d{4}-\d{2}-\d{2}/.test(String(v||'').trim())?0:num(v),RS=nd(S['الرواتب الشهرية']),RR=nd(S['الإيجار الشهري']),RN=Math.min(24,Math.max(1,nd(S['عدد شهور الالتزامات'])||3));let k=ck;
      for(let i=0;i<=RN;i++){if(RS&&!O.some(o=>o.k===k&&/رواتب/.test(o.type)))O.push({k,item:'رواتب '+mname(k),type:'رواتب',v:RS,rec:1});
        if(RR&&i>0&&!O.some(o=>o.k===k&&/إيجار|ايجار/.test(o.type+' '+o.item)))O.push({k,item:'إيجار '+mname(k)+' (أول الشهر)',type:'إيجار',v:RR,rec:1});
        let y=+k.slice(0,4),m=+k.slice(5)+1;if(m>12){m=1;y++}k=y+'-'+String(m).padStart(2,'0')}}
