@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preload" as="image" href="logo-900.webp">
 <title>صيدلية برايم | Mazeed Finance</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -96,6 +97,8 @@ button:focus-visible{outline:3px solid var(--green);outline-offset:2px}
 #splash img{opacity:0}
 #splash .sp-e{width:min(94vw,84vh*.896);max-height:84vh;object-fit:contain}
 #splash.go .sp-e{animation:spFly 2.4s cubic-bezier(.5,0,.2,1) forwards}
+#splash .sp-l{position:absolute;bottom:5vh;margin:0;color:#6B7487;font-size:.95rem;opacity:0;transition:opacity .4s}
+#splash.wait .sp-l{opacity:1}
 #splash.out{opacity:0;pointer-events:none}
 @keyframes spFly{0%{opacity:0;transform:translate(-18vw,-34vh) scale(.02) rotate(-8deg);filter:blur(2px)}10%{opacity:1}45%{transform:translate(-6vw,-14vh) scale(.18) rotate(5deg);filter:none}70%{transform:translate(2vw,-3vh) scale(.6) rotate(-3deg)}88%{transform:translate(0,0) scale(1.05) rotate(1deg)}100%{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){#splash.go .sp-e{animation:none;opacity:1}}
@@ -103,11 +106,14 @@ button:focus-visible{outline:3px solid var(--green);outline-offset:2px}
 </style>
 </head>
 <body>
-<div id="splash" onclick="spHide()" aria-hidden="true"><img class="sp-e" src="logo-900.webp" alt="Mazeed Finance"></div>
+<div id="splash" onclick="spHide()" aria-hidden="true"><img class="sp-e" src="logo-900.webp" alt="Mazeed Finance"><p class="sp-l">جارٍ تحميل البيانات...</p></div>
 <script>
 (function(){var sp=document.getElementById('splash'),e=sp.querySelector('.sp-e'),started=0;
+var anim=0,ready=0;
 window.spHide=function(){if(!sp||sp.classList.contains('out'))return;sp.classList.add('out');setTimeout(function(){sp.remove()},700)};
-function go(){if(started)return;started=1;sp.classList.add('go');setTimeout(spHide,3600)}
+function chk(){if(anim&&ready)setTimeout(spHide,400);else if(anim)sp.classList.add('wait')}
+window.spReady=function(){ready=1;chk()};
+function go(){if(started)return;started=1;sp.classList.add('go');setTimeout(function(){anim=1;chk()},2600);setTimeout(spHide,25000)}
 if(e.complete)go();else{e.onload=go;e.onerror=spHide}setTimeout(go,1500);})();
 </script>
 <div class="wrap">
@@ -145,7 +151,7 @@ async function api(body){const r=await fetch(API,{method:'POST',headers:{'Conten
 function sget(){try{return localStorage.getItem(KEYSTORE)||sessionStorage.getItem(KEYSTORE)}catch(e){return null}}
 function sset(k,remember){try{(remember?localStorage:sessionStorage).setItem(KEYSTORE,k)}catch(e){}}
 function sclear(){try{localStorage.removeItem(KEYSTORE);sessionStorage.removeItem(KEYSTORE)}catch(e){}}
-function loginView(msg){['tabs','status','tiles'].forEach(i=>document.getElementById(i).innerHTML='');document.getElementById('asof').textContent='';document.getElementById('out').style.display='none';
+function loginView(msg){window.spReady&&spReady();['tabs','status','tiles'].forEach(i=>document.getElementById(i).innerHTML='');document.getElementById('asof').textContent='';document.getElementById('out').style.display='none';
   document.getElementById('panel').innerHTML=`<div class="login"><h2>الدخول للوحة</h2><p class="sub">هذه اللوحة خاصة. أدخل كلمة المرور لعرض البيانات.</p>
   <form onsubmit="event.preventDefault();tryLogin()"><label class="lbl">كلمة المرور<input type="password" id="pw" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" dir="ltr" required></label>
   <label class="chk"><input type="checkbox" id="rem" checked> تذكّرني على هذا الجهاز</label>
@@ -154,7 +160,7 @@ function loginView(msg){['tabs','status','tiles'].forEach(i=>document.getElement
 async function tryLogin(){const k=document.getElementById('pw').value.trim();const b=document.getElementById('go');b.disabled=true;b.textContent='جارٍ التحقق...';sset(k,document.getElementById('rem').checked);await load(true)}
 function logout(){sclear();RAW={};loginView()}
 async function load(fromLogin){
-  if(!API||API.startsWith('__')){document.getElementById('panel').innerHTML='<div class="msg">اللوحة قيد الإعداد.</div>';return}
+  if(!API||API.startsWith('__')){window.spReady&&spReady();document.getElementById('panel').innerHTML='<div class="msg">اللوحة قيد الإعداد.</div>';return}
   const key=sget();if(!key){loginView();return}
   try{
     const res=await api({key,action:'read'});
@@ -178,8 +184,8 @@ async function load(fromLogin){
       Object.entries(g).forEach(([k,v])=>{const [m,item]=k.split('|');O.push({k:m,item:(pr[k]?'🔴 ':'')+item,type:pr[k]?'موردين أولوية':'موردين',v,ap:1,prio:!!pr[k]})});
       if(M.length){const L=M[M.length-1];if(!L.sup)L.sup=AP.total}}
     if(ITEMS.length&&M.length){const L=M[M.length-1];if(!L.exp)L.exp=itemsInfo().risk}
-    render();
-  }catch(err){document.getElementById('asof').textContent='';document.getElementById('panel').innerHTML='<div class="msg">تعذر الاتصال بالبيانات. تأكد من اتصال الإنترنت وحاول مجددًا.</div>';console.error(err)}
+    render();window.spReady&&spReady();
+  }catch(err){window.spReady&&spReady();document.getElementById('asof').textContent='';document.getElementById('panel').innerHTML='<div class="msg">تعذر الاتصال بالبيانات. تأكد من اتصال الإنترنت وحاول مجددًا.</div>';console.error(err)}
 }
 
 // ---------- helpers ----------
