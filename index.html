@@ -104,6 +104,8 @@ button:focus-visible{outline:3px solid var(--green);outline-offset:2px}
 .sd{display:inline-block;width:.72em;height:.72em;border-radius:50%;vertical-align:-.05em;margin-inline-end:.15em;flex:none}.sd.r{background:#C0392B}.sd.y{background:#E0A800}.sd.g{background:#2E8B57}.sd.w{background:#fff;border:1.5px solid #9AA3AE}
 .eye .ico{width:1.2em;height:1.2em}
 .tb.on{background:var(--green);border-color:var(--green);color:#fff}@media (prefers-color-scheme:dark){.tb.on{color:#0E1916}}
+.tb{min-width:0}
+@media (max-width:640px){.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));overflow:visible;gap:5px}.tb{padding:5px 2px;font-size:.72rem;line-height:1.2}.tb .ic{font-size:1.05rem}}
 .tb .dot{position:absolute;top:2px;inset-inline-end:4px;min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:var(--red);border:2px solid var(--surface);color:#fff;font-size:.7rem;font-weight:700;line-height:14px;text-align:center;cursor:pointer}
 .tb .dot.w{background:#C98A12}
 .al{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;font:inherit;color:inherit;text-align:start;cursor:pointer;padding:11px 12px;border-radius:10px;margin-bottom:6px;border:0;border-inline-start:4px solid}
@@ -219,7 +221,7 @@ async function load(fromLogin){
 
 // ---------- helpers ----------
 const yes=k=>!/^(لا|no|false)$/i.test(norm(S[k]||'نعم'));
-const fmt=n=>'\u2066'+(Math.round(n*1000)/1000).toLocaleString('en-US',{maximumFractionDigits:0})+'\u2069'+(CUR?' '+CUR:'');
+const fmt=n=>'\u2066'+(Math.round(n*1000)/1000).toLocaleString('en-US',{maximumFractionDigits:0})+'\u2069'+(CUR?'\u00a0'+CUR:'');
 const pct=n=>'\u2066'+(n*100).toLocaleString('en-US',{maximumFractionDigits:1})+'%\u2069';
 const mname=k=>MONTHS[+k.slice(5)-1]+' '+k.slice(0,4);
 const dname=d=>d?(+d.slice(8))+' '+MONTHS[+d.slice(5,7)-1]+' '+d.slice(0,4):'';
@@ -246,7 +248,7 @@ function samePeriod(r,id){const d=partialDay(id,r);if(!d||!DAY.length)return nul
   const cs=r.k+'-01',ce=asOf(id,r),ps=pk+'-01',pe=pk+'-'+pd2;if(!DAY.some(x=>x.d>=ps&&x.d<=pe))return null;
   const S=x=>x.tot,G=x=>x.tot-x.cost;return {d,dim:+eom(r.k).slice(8),lbl:'1–'+pd+' '+MONTHS[+pk.slice(5)-1],cs:daySum(cs,ce,S),ps:daySum(ps,pe,S),cg:daySum(cs,ce,G),pg:daySum(ps,pe,G)}}
 function daysCovered(r,id='sales'){return Math.max(1,+asOf(id,r).slice(8))}
-function change(cur,prev,goodUp=true){if(prev==null||!prev)return '';const c=(cur-prev)/Math.abs(prev);const good=goodUp?c>=0:c<=0;return `<span class="${good?'up':'down'}" style="unicode-bidi:isolate">${c>=0?'▲':'▼'} ${pct(Math.abs(c))}</span>`}
+function change(cur,prev,goodUp=true){if(prev==null||!prev)return '';const c=(cur-prev)/Math.abs(prev);const good=goodUp?c>=0:c<=0;return `<span class="${good?'up':'down'}" style="unicode-bidi:isolate">${c>=0?'▲':'▼'}\u00a0${pct(Math.abs(c))}</span>`}
 
 const SECS={
   bank:{name:'البنك',hint:'الرصيد',val:r=>r.bank,type:'bal',goodUp:true,chart:'line'},
@@ -469,7 +471,7 @@ function renderPay(){const T=payInfo(),p=v=>T.tot?(v/T.tot*100).toFixed(1)+'%':'
 function calcTile(){return `<button class="tile ${V.sec==='calc'?'on':''}" onclick="go('calc')"><div class="n">حاسبة التسعير</div><div class="v"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2h14v20H5z"/><path d="M8 6h8v4H8z"/><path d="M8 14h.01"/><path d="M12 14h.01"/><path d="M16 14h.01"/><path d="M8 18h.01"/><path d="M12 18h.01"/><path d="M16 18h.01"/></svg></div><div class="h">من التكلفة لسعر البيع أو العكس</div></button>`}
 let CM='cost';
 const f3=n=>isFinite(n)?'\u2066'+(Math.round(n*1000)/1000).toLocaleString('en-US',{minimumFractionDigits:3,maximumFractionDigits:3})+'\u2069':'—';
-const f3c=n=>f3(n)+(CUR?' '+CUR:'');
+const f3c=n=>f3(n)+(CUR?'\u00a0'+CUR:'');
 function pctIn(k,d){const v=num(S[k]);return Math.round((v||d)*1000)/10}
 function renderCalc(){
   return `<h2>حاسبة التسعير</h2><p class="sub">أدخل المبلغ لتعرض الحاسبة التفاصيل، ويمكنك تعديل النسب حسب كل حالة.</p>
