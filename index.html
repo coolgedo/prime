@@ -200,7 +200,7 @@ async function load(fromLogin){
     DEP=(await tab('الإيداعات').catch(()=>[])).map(r=>({d:ymd(r['التاريخ']),t:(r['النوع']||'').trim(),v:num(r['المبلغ']),fee:num(r['عمولة البنك']),note:(r['ملاحظة']||'').trim()})).filter(x=>x.d&&(x.v||x.fee));
     SALEI=parseSaleI(await tab('مبيعات الأصناف').catch(()=>[]));
     ITEMS=(await tab('الأصناف').catch(()=>[])).map(r=>({name:(r['الصنف']||'').trim(),qty:num(r['الكمية']),v:num(r['قيمة التكلفة']),d:ymd(r['تاريخ الانتهاء']),slow:/^(نعم|ا?يوه|yes|y|✓)$/i.test((r['بطيء الحركة']||'').trim()),act:(r['الإجراء']||'').trim(),note:(r['ملاحظة']||'').trim(),last:(r['آخر بيع']||'').trim()})).filter(x=>x.name);ITEMS.forEach(x=>{x.done=/اترجع|رجع|ارتجع|اتعدم|اعدام|إعدام|اتباع|تم/.test(x.act)});
-    M.forEach(r=>{r.other=E.filter(x=>x.k===r.k).reduce((a,x)=>a+x.v,0);r.gross=r.sales-r.cogs;r.net=r.gross-r.sal-r.other});
+    M.forEach(r=>{r.other=E.filter(x=>x.k===r.k).reduce((a,x)=>a+x.v,0);r.e={rent:0,elec:0,petty:0,resid:0,lic:0,other:0};E.filter(x=>x.k===r.k).forEach(x=>r.e[ecat(x.cat)]+=x.v);r.gross=r.sales-r.cogs;r.net=r.gross-r.sal-r.other});
     const _mv=await tab('حركة الموردين').catch(()=>[]);AP=buildAP(await tab('الموردين').catch(()=>[]),_mv);if(AP)AP.to=D['الموردين']||_mv.map(r=>ymd(r['التاريخ'])).filter(Boolean).sort().pop()||'';
     if(AP){const ck2=curK(),g={},pr={};AP.open.forEach(x=>{const late=x.due.slice(0,7)<ck2,k=(late?ck2:x.due.slice(0,7))+'|'+x.sup+(late?' (متأخر)':'');g[k]=(g[k]||0)+x.rem;if(x.prio)pr[k]=1});
       Object.entries(g).forEach(([k,v])=>{const [m,item]=k.split('|');O.push({k:m,item,pm:pr[k],type:pr[k]?'موردين أولوية':'موردين',v,ap:1,prio:!!pr[k]})});
@@ -220,7 +220,9 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 const row=k=>M.find(r=>r.k===k);
 function prevK(k){let y=+k.slice(0,4),m=+k.slice(5)-1;if(m<1){m=12;y--}return y+'-'+String(m).padStart(2,'0')}
 function lastYearK(k){return (+k.slice(0,4)-1)+k.slice(4)}
-const DATEKEY={bank:'البنك',sales:'المبيعات',inv:'المخزون',sal:'الرواتب',other:'المصروفات',sup:'الموردين',pl:'المبيعات'};
+const DATEKEY={bank:'البنك',sales:'المبيعات',inv:'المخزون',sal:'الرواتب',other:'المصروفات',sup:'الموردين',pl:'المبيعات',rent:'المصروفات',elec:'المصروفات',petty:'المصروفات',resid:'المصروفات',lic:'المصروفات',exptot:'المصروفات'};
+const EXPC=[['rent','الإيجار',/إيجار|ايجار/],['elec','الكهرباء',/كهرب/],['petty','النثريات',/نثري/],['resid','مصروفات الإقامات',/إقام|اقام/],['lic','مصروفات التراخيص',/ترخيص|تراخيص|رخص/]];
+const ecat=c=>{const f=EXPC.find(e=>e[2].test(c||''));return f?f[0]:'other'};
 function eom(k){return k+'-'+String(new Date(+k.slice(0,4),+k.slice(5),0).getDate()).padStart(2,'0')}
 function asOf(id,r){const d=D[DATEKEY[id]]||'';if(d&&d.startsWith(r.k))return d;if(r.upd&&r.upd.startsWith(r.k)&&r===M[M.length-1])return r.upd;return eom(r.k)}
 function latestFor(id){const d=D[DATEKEY[id]]||'';const r=d&&row(d.slice(0,7));return r||M[M.length-1]}
@@ -229,7 +231,7 @@ const isNum=v=>v!=null;
 function csvDl(name,rows){const q=v=>{v=String(v??'').replace(/<[^>]+>/g,'').replace(/[\u2066-\u2069]/g,'').trim();return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
   const b=new Blob(['\ufeff'+rows.map(r=>r.map(q).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name+'.csv';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
 function liveFilter(inp,sel){const q=inp.value.trim().toLowerCase();let n=0;document.querySelectorAll(sel).forEach(el=>{const ok=!q||(el.dataset.n||'').includes(q);el.style.display=ok?'':'none';if(ok)n++});const c=document.getElementById(inp.dataset.cnt);if(c)c.textContent=q?n+' نتيجة':''}
-function hasData(id){const s=SECS[id];if(!s)return true;if(id==='other')return E.length>0||M.some(r=>r.other);return M.some(r=>s.val(r))}
+function hasData(id){const s=SECS[id];if(!s)return true;return M.some(r=>s.val(r))}
 const NODATA='لا توجد بيانات مسجلة بعد';
 function partialDay(id,r){const a=asOf(id,r);return a<eom(r.k)?+a.slice(8):0}
 function daySum(from,to,f){return DAY.filter(x=>x.d>=from&&x.d<=to).reduce((a,x)=>a+f(x),0)}
@@ -244,17 +246,23 @@ const SECS={
   sales:{name:'المبيعات',hint:'مبيعات الشهر',val:r=>r.sales,type:'flow',goodUp:true,chart:'line'},
   inv:{name:'المخزون',hint:'القيمة بالتكلفة',val:r=>r.inv,type:'bal',goodUp:true,chart:'line',show:()=>yes('إظهار المخزون')},
   sal:{name:'الرواتب',hint:'رواتب الشهر',val:r=>r.sal,type:'flow',goodUp:false,chart:'bar'},
-  other:{name:'المصروفات الأخرى',hint:'مصروفات الشهر',val:r=>r.other,type:'flow',goodUp:false,chart:'stack'},
+  exptot:{name:'إجمالي المصروفات',hint:'الرواتب + كل البنود',val:r=>r.sal+r.other,type:'flow',goodUp:false,chart:'bar'},
+  rent:{name:'الإيجار',hint:'مصروفات الشهر',val:r=>r.e.rent,type:'flow',goodUp:false,chart:'bar'},
+  elec:{name:'الكهرباء',hint:'مصروفات الشهر',val:r=>r.e.elec,type:'flow',goodUp:false,chart:'bar'},
+  petty:{name:'النثريات',hint:'مصروفات الشهر',val:r=>r.e.petty,type:'flow',goodUp:false,chart:'bar'},
+  resid:{name:'مصروفات الإقامات',hint:'مصروفات الشهر',val:r=>r.e.resid,type:'flow',goodUp:false,chart:'bar'},
+  lic:{name:'مصروفات التراخيص',hint:'مصروفات الشهر',val:r=>r.e.lic,type:'flow',goodUp:false,chart:'bar'},
+  other:{name:'مصروفات أخرى',hint:'بنود غير مصنفة',val:r=>r.e.other,type:'flow',goodUp:false,chart:'stack'},
   pl:{name:'قائمة الدخل',hint:'صافي الربح',val:r=>r.net,type:'flow',goodUp:true,chart:'profit'}
 };
 const secs=()=>Object.entries(SECS).filter(([,s])=>!s.show||s.show());
 
 // ---------- render ----------
-const TABS=[{id:'home',ic:'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',n:'الملخص'},{id:'sales',ic:'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 6-7"/></svg>',n:'المبيعات والأرباح',secs:['sales','pl','sal','other','pay','ana']},{id:'money',ic:'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M3 7V6a2 2 0 0 1 2-2h11"/><path d="M16.5 13.5h.01"/></svg>',n:'النقدية',secs:['coll','bank','obl']},{id:'sup',ic:'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 5h13v11H1z"/><path d="M14 9h4l4 4v3h-8z"/><path d="M5.5 18.5a1.5 1.5 0 1 0 0 .01"/><path d="M17.5 18.5a1.5 1.5 0 1 0 0 .01"/></svg>',n:'الموردين',secs:['ap']},{id:'stock',ic:'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8 12 3 3 8l9 5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg>',n:'المخزون',secs:['items','inv','docs','calc']}];
+const TABS=[{id:'home',ic:'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',n:'الملخص'},{id:'sales',ic:'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 6-7"/></svg>',n:'المبيعات',secs:['sales','pay','ana']},{id:'pl',ic:'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/></svg>',n:'قائمة الدخل',secs:['pl']},{id:'exp',ic:'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2h14v20l-3.5-2-3.5 2-3.5-2L5 22z"/><path d="M9 7h6"/><path d="M9 11h6"/><path d="M9 15h4"/></svg>',n:'المصروفات',secs:['exptot','sal','rent','elec','petty','resid','lic','other']},{id:'money',ic:'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M3 7V6a2 2 0 0 1 2-2h11"/><path d="M16.5 13.5h.01"/></svg>',n:'النقدية',secs:['coll','bank','obl']},{id:'sup',ic:'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 5h13v11H1z"/><path d="M14 9h4l4 4v3h-8z"/><path d="M5.5 18.5a1.5 1.5 0 1 0 0 .01"/><path d="M17.5 18.5a1.5 1.5 0 1 0 0 .01"/></svg>',n:'الموردين',secs:['ap']},{id:'stock',ic:'<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8 12 3 3 8l9 5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg>',n:'المخزون',secs:['items','inv','docs','calc']}];
 const tabOf=sec=>(TABS.find(t=>t.secs&&t.secs.includes(sec))||TABS[1]).id;
 function tileMap(){const T={};
   secs().forEach(([id,s])=>{const L=latestFor(id),y=L.k.slice(0,4);let v,hint,chg='';
-    if(s.type==='flow'){const ytd=k=>M.filter(r=>r.k.slice(0,4)===k.slice(0,4)&&r.k<=k).reduce((a,r)=>a+s.val(r),0);v=ytd(L.k);hint=(id==='pl'?((hasData('sal')&&hasData('other'))?'صافي الربح ':'قبل الرواتب والمصروفات (لم تُسجَّل) · '):'إجمالي ')+y;
+    if(s.type==='flow'){const ytd=k=>M.filter(r=>r.k.slice(0,4)===k.slice(0,4)&&r.k<=k).reduce((a,r)=>a+s.val(r),0);v=ytd(L.k);hint=(id==='pl'?((hasData('sal')&&E.length)?'صافي الربح ':'قبل '+[hasData('sal')?'':'الرواتب',E.length?'':'المصروفات'].filter(Boolean).join(' و')+' (لم تُسجَّل) · '):'إجمالي ')+y;
       const ly=lastYearK(L.k);if(M.some(r=>r.k.startsWith(ly.slice(0,4))))chg=change(v,ytd(ly),s.goodUp)}
     else{const p=row(prevK(L.k));v=s.val(L);hint=s.hint;if(p)chg=change(v,s.val(p),s.goodUp)}
     if(s.type==='flow'&&!hasData(id)){T[id]=`<button class="tile ${V.sec===id?'on':''}" onclick="go('${id}')"><div class="n">${s.name}</div><div class="v" style="font-size:1.05rem;color:var(--muted)">${NODATA}</div><div class="h">ستظهر الأرقام فور تسجيلها</div></button>`;return}
@@ -537,9 +545,9 @@ function detail(id,r){
     if(ITEMS.length&&r===M[M.length-1]){const rk=itemsInfo().risk;base.push(['المخزون المعرّض للخطر',`${fmt(rk)} (${pct(rk/r.inv)})`])}
     else if(yes('إظهار أصناف قربت تنتهي')&&r.exp)base.push(['المخزون المعرّض للخطر',`${fmt(r.exp)} (${pct(r.exp/r.inv)})`]);
     if(r.sup)base.push(['رصيد الموردين حتى '+dname(asOf('sup',r)),fmt(r.sup)])}
-  if(id==='other'){const by={};E.filter(x=>x.k===r.k).forEach(x=>by[x.cat]=(by[x.cat]||0)+x.v);const mx=Math.max(...Object.values(by),1);
+  if(id==='other'){const by={};E.filter(x=>x.k===r.k&&ecat(x.cat)==='other').forEach(x=>by[x.cat]=(by[x.cat]||0)+x.v);const mx=Math.max(...Object.values(by),1);
     return h+kv(base)+`<h3 style="font-size:.95rem;margin:14px 0 6px">حسب البند</h3>`+Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([c,v])=>`<div style="margin-bottom:8px"><div style="display:flex;justify-content:space-between"><span>${esc(c)}</span><b class="num">${fmt(v)}</b></div><div class="bar" style="width:${v/mx*100}%"></div></div>`).join('')}
-  if(id==='pl'){const sl=r.sales||1;return h+kv([['المبيعات',fmt(r.sales)],['تكلفة المبيعات','− '+fmt(r.cogs)],['مجمل الربح',`${fmt(r.gross)} (${pct(r.gross/sl)})`,'tot'],['الرواتب',hasData('sal')?'− '+fmt(r.sal):'<span style="color:var(--muted)">لم تُسجَّل بعد</span>'],['المصروفات الأخرى',hasData('other')?'− '+fmt(r.other):'<span style="color:var(--muted)">لم تُسجَّل بعد</span>'],['صافي الربح',`<span class="${r.net>=0?'up':'down'}">${fmt(r.net)} (${pct(r.net/sl)})</span>`,'tot']])+(SP?`<p class="sub" style="margin-top:10px">مجمل الربح مقارنة بنفس الفترة (${SP.lbl}): <span class="num">${fmt(SP.pg)}</span> ${change(SP.cg,SP.pg,true)} · مجمل الربح المتوقع لآخر الشهر بنفس المعدل: <span class="num">${fmt(SP.cg/SP.d*SP.dim)}</span>${p?` · صافي ربح ${MONTHS[+p.k.slice(5)-1]} كامل: <span class="num">${fmt(p.net)}</span>`:''}</p>`:p?`<p class="sub" style="margin-top:10px">صافي ربح الشهر السابق: <span class="num">${fmt(p.net)}</span> ${change(r.net,p.net,true)}</p>`:'')}
+  if(id==='pl'){const sl=r.sales||1;return h+kv([['المبيعات',fmt(r.sales)],['تكلفة المبيعات','− '+fmt(r.cogs)],['مجمل الربح',`${fmt(r.gross)} (${pct(r.gross/sl)})`,'tot'],['الرواتب',hasData('sal')?'− '+fmt(r.sal):'<span style="color:var(--muted)">لم تُسجَّل بعد</span>'],['المصروفات (بدون الرواتب)',E.length?'− '+fmt(r.other):'<span style="color:var(--muted)">لم تُسجَّل بعد</span>'],['صافي الربح',`<span class="${r.net>=0?'up':'down'}">${fmt(r.net)} (${pct(r.net/sl)})</span>`,'tot']])+(SP?`<p class="sub" style="margin-top:10px">مجمل الربح مقارنة بنفس الفترة (${SP.lbl}): <span class="num">${fmt(SP.pg)}</span> ${change(SP.cg,SP.pg,true)} · مجمل الربح المتوقع لآخر الشهر بنفس المعدل: <span class="num">${fmt(SP.cg/SP.d*SP.dim)}</span>${p?` · صافي ربح ${MONTHS[+p.k.slice(5)-1]} كامل: <span class="num">${fmt(p.net)}</span>`:''}</p>`:p?`<p class="sub" style="margin-top:10px">صافي ربح الشهر السابق: <span class="num">${fmt(p.net)}</span> ${change(r.net,p.net,true)}</p>`:'')}
   return h+kv(base);
 }
 
@@ -556,8 +564,8 @@ function drawChart(id){
   const nt=document.getElementById('cvnote');if(nt)nt.textContent=pd?'* '+MONTHS[+lastR.k.slice(5)-1]+' غير مكتمل (حتى '+pd+' '+MONTHS[+lastR.k.slice(5)-1]+')':'';
   const green=css('--green'),red=css('--red'),ink=css('--muted'),line=css('--line');
   let cfg;
-  if(s.chart==='stack'){const cats=[...new Set(E.map(x=>x.cat))];const pal=[green,'#3B82A0','#A8650F','#8A6BB8','#B23A3A','#5D726D','#C9A227'];
-    cfg={type:'bar',data:{labels,datasets:cats.map((c,i)=>({label:c,data:data.map(r=>E.filter(x=>x.k===r.k&&x.cat===c).reduce((a,x)=>a+x.v,0)),backgroundColor:pal[i%pal.length]}))},options:{scales:{x:{stacked:true},y:{stacked:true}}}}}
+  if(s.chart==='stack'){const EO=E.filter(x=>ecat(x.cat)==='other'),cats=[...new Set(EO.map(x=>x.cat))];const pal=[green,'#3B82A0','#A8650F','#8A6BB8','#B23A3A','#5D726D','#C9A227'];
+    cfg={type:'bar',data:{labels,datasets:cats.map((c,i)=>({label:c,data:data.map(r=>EO.filter(x=>x.k===r.k&&x.cat===c).reduce((a,x)=>a+x.v,0)),backgroundColor:pal[i%pal.length]}))},options:{scales:{x:{stacked:true},y:{stacked:true}}}}}
   else if(s.chart==='profit')cfg={type:'bar',data:{labels,datasets:[{label:'صافي الربح',data:data.map(r=>r.net),backgroundColor:data.map((r,i)=>(r.net>=0?green:red)+(pd&&i===data.length-1?'66':''))}]}};
   else cfg={type:s.chart,data:{labels,datasets:[{label:s.name,data:data.map(r=>s.type==='bal'&&!isNum(s.val(r))?null:s.val(r)),spanGaps:false,borderColor:green,backgroundColor:s.chart==='bar'?data.map((r,i)=>pd&&i===data.length-1?green+'66':green):green+'22',fill:s.chart==='line',tension:.3,pointRadius:3,segment:{borderDash:c=>pd&&c.p1DataIndex===data.length-1?[6,4]:undefined}}]}};
   cfg.options=Object.assign({maintainAspectRatio:false,plugins:{legend:{display:s.chart==='stack',position:'bottom',labels:{color:ink,font:{family:'IBM Plex Sans Arabic'}}},tooltip:{callbacks:{label:c=>' '+(c.dataset.label||'')+': '+fmt(c.parsed.y)}}}},cfg.options||{});
