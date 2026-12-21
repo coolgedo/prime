@@ -206,6 +206,11 @@ const DATEKEY={bank:'البنك',sales:'المبيعات',inv:'المخزون',s
 function eom(k){return k+'-'+String(new Date(+k.slice(0,4),+k.slice(5),0).getDate()).padStart(2,'0')}
 function asOf(id,r){const d=D[DATEKEY[id]]||'';if(d&&d.startsWith(r.k))return d;if(r.upd&&r.upd.startsWith(r.k)&&r===M[M.length-1])return r.upd;return eom(r.k)}
 function latestFor(id){const d=D[DATEKEY[id]]||'';const r=d&&row(d.slice(0,7));return r||M[M.length-1]}
+function partialDay(id,r){const a=asOf(id,r);return a<eom(r.k)?+a.slice(8):0}
+function daySum(from,to,f){return DAY.filter(x=>x.d>=from&&x.d<=to).reduce((a,x)=>a+f(x),0)}
+function samePeriod(r,id){const d=partialDay(id,r);if(!d||!DAY.length)return null;const pk=prevK(r.k),pd=Math.min(d,+eom(pk).slice(8)),pd2=String(pd).padStart(2,'0');
+  const cs=r.k+'-01',ce=asOf(id,r),ps=pk+'-01',pe=pk+'-'+pd2;if(!DAY.some(x=>x.d>=ps&&x.d<=pe))return null;
+  const S=x=>x.tot,G=x=>x.tot-x.cost;return {d,dim:+eom(r.k).slice(8),lbl:'1–'+pd+' '+MONTHS[+pk.slice(5)-1],cs:daySum(cs,ce,S),ps:daySum(ps,pe,S),cg:daySum(cs,ce,G),pg:daySum(ps,pe,G)}}
 function daysCovered(r,id='sales'){return Math.max(1,+asOf(id,r).slice(8))}
 function change(cur,prev,goodUp=true){if(prev==null||!prev)return '';const c=(cur-prev)/Math.abs(prev);const good=goodUp?c>=0:c<=0;return `<span class="${good?'up':'down'}">${c>=0?'▲':'▼'} ${pct(Math.abs(c))}</span>`}
 
@@ -463,7 +468,7 @@ function renderPanel(){
   if(V.y===null)V.y=years[0];
   if(V.k===null){const L=latestFor(id);V.k=L.k.startsWith(V.y)?L.k:(M.filter(r=>r.k.startsWith(V.y)).slice(-1)[0]?.k||last.k)}
   const yr=M.filter(r=>r.k.startsWith(V.y));
-  let h=`<h2>${s.name}</h2><p class="sub">آخر ١٢ شهرًا · اضغط على السنة ثم الشهر للتفاصيل</p><div class="chart"><canvas id="cv"></canvas></div>`;
+  let h=`<h2>${s.name}</h2><p class="sub">آخر ١٢ شهرًا · اضغط على السنة ثم الشهر للتفاصيل</p><div class="chart"><canvas id="cv"></canvas></div><p class="sub" id="cvnote" style="margin:4px 0 0;font-size:.8rem"></p>`;
   h+=`<div class="chips">${years.map(y=>`<button class="chip ${y===V.y?'on':''}" onclick="pickY(${y})">${y}</button>`).join('')}</div>`;
   const yTot=s.type==='flow'?yr.reduce((a,r)=>a+s.val(r),0):s.val(yr[yr.length-1]);
   h+=`<p class="sub">${s.type==='flow'?'إجمالي '+V.y:'الرصيد في آخر شهر مسجل في '+V.y}: <b class="num">${fmt(yTot)}</b></p>`;
@@ -479,7 +484,10 @@ function detail(id,r){
   if(!r)return '';const p=row(prevK(r.k)),ly=row(lastYearK(r.k)),s=SECS[id];
   let h=`<h3 style="margin:0 0 8px;font-size:1rem">${mname(r.k)} <small style="color:var(--muted);font-weight:400">· ${id==='pl'?'المبيعات حتى '+dname(asOf('sales',r))+' · المصروفات حتى '+dname(asOf('other',r)):'حتى '+dname(asOf(id,r))}</small></h3>`;
   const base=[[s.name,fmt(s.val(r))]];
-  if(p)base.push(['مقارنة بالشهر السابق',`${fmt(s.val(p))} ${change(s.val(r),s.val(p),s.goodUp)}`]);
+  const SP=(id==='sales'||id==='pl')?samePeriod(r,id==='pl'?'sales':id):null;
+  if(SP&&id==='sales'){base.push(['مقارنة بنفس الفترة ('+SP.lbl+')',`${fmt(SP.ps)} ${change(SP.cs,SP.ps,true)}`]);if(p)base.push([MONTHS[+p.k.slice(5)-1]+' كامل',fmt(s.val(p))]);base.push(['المتوقع لآخر الشهر بنفس المعدل',fmt(r.sales/SP.d*SP.dim)])}
+  else if(SP&&id==='pl'){base.push(['مجمل الربح مقارنة بنفس الفترة ('+SP.lbl+')',`${fmt(SP.cg)} مقابل ${fmt(SP.pg)} ${change(SP.cg,SP.pg,true)}`]);if(p)base.push(['صافي ربح '+MONTHS[+p.k.slice(5)-1]+' كامل',fmt(s.val(p))])}
+  else if(p)base.push(['مقارنة بالشهر السابق',`${fmt(s.val(p))} ${change(s.val(r),s.val(p),s.goodUp)}`]);
   if(ly)base.push(['نفس الشهر العام الماضي',`${fmt(s.val(ly))} ${change(s.val(r),s.val(ly),s.goodUp)}`]);
   if(id==='bank'&&p)base.push(['صافي الحركة خلال الشهر',fmt(r.bank-p.bank)]);
   if(id==='sales')base.push(['متوسط المبيعات اليومي',fmt(r.sales/daysCovered(r))]);
@@ -488,7 +496,7 @@ function detail(id,r){
     if(r.sup)base.push(['رصيد الموردين حتى '+dname(asOf('sup',r)),fmt(r.sup)])}
   if(id==='other'){const by={};E.filter(x=>x.k===r.k).forEach(x=>by[x.cat]=(by[x.cat]||0)+x.v);const mx=Math.max(...Object.values(by),1);
     return h+kv(base)+`<h3 style="font-size:.95rem;margin:14px 0 6px">حسب البند</h3>`+Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([c,v])=>`<div style="margin-bottom:8px"><div style="display:flex;justify-content:space-between"><span>${esc(c)}</span><b class="num">${fmt(v)}</b></div><div class="bar" style="width:${v/mx*100}%"></div></div>`).join('')}
-  if(id==='pl'){const sl=r.sales||1;return h+kv([['المبيعات',fmt(r.sales)],['تكلفة المبيعات','− '+fmt(r.cogs)],['مجمل الربح',`${fmt(r.gross)} (${pct(r.gross/sl)})`,'tot'],['الرواتب','− '+fmt(r.sal)],['المصروفات الأخرى','− '+fmt(r.other)],['صافي الربح',`<span class="${r.net>=0?'up':'down'}">${fmt(r.net)} (${pct(r.net/sl)})</span>`,'tot']])+(p?`<p class="sub" style="margin-top:10px">صافي ربح الشهر السابق: <span class="num">${fmt(p.net)}</span> ${change(r.net,p.net,true)}</p>`:'')}
+  if(id==='pl'){const sl=r.sales||1;return h+kv([['المبيعات',fmt(r.sales)],['تكلفة المبيعات','− '+fmt(r.cogs)],['مجمل الربح',`${fmt(r.gross)} (${pct(r.gross/sl)})`,'tot'],['الرواتب','− '+fmt(r.sal)],['المصروفات الأخرى','− '+fmt(r.other)],['صافي الربح',`<span class="${r.net>=0?'up':'down'}">${fmt(r.net)} (${pct(r.net/sl)})</span>`,'tot']])+(SP?`<p class="sub" style="margin-top:10px">مجمل الربح مقارنة بنفس الفترة (${SP.lbl}): <span class="num">${fmt(SP.pg)}</span> ${change(SP.cg,SP.pg,true)}${p?` · صافي ربح ${MONTHS[+p.k.slice(5)-1]} كامل: <span class="num">${fmt(p.net)}</span>`:''}</p>`:p?`<p class="sub" style="margin-top:10px">صافي ربح الشهر السابق: <span class="num">${fmt(p.net)}</span> ${change(r.net,p.net,true)}</p>`:'')}
   return h+kv(base);
 }
 
@@ -501,13 +509,14 @@ function drawObl(){
     options:{maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{color:ink,font:{family:'IBM Plex Sans Arabic'}}},tooltip:{callbacks:{label:c=>' '+c.dataset.label+': '+fmt(c.parsed.y)}}},scales:{x:Object.assign({reverse:true},ax),y:Object.assign({position:'right'},ax)}}})}
 function css(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim()}
 function drawChart(id){
-  if(!window.Chart)return;const s=SECS[id],data=M.slice(-12),labels=data.map(r=>MONTHS[+r.k.slice(5)-1].slice(0,5)+' '+r.k.slice(2,4));
+  if(!window.Chart)return;const s=SECS[id],data=M.slice(-12),lastR=data[data.length-1],pd=lastR&&(s.type==='flow')?partialDay(id==='pl'?'sales':id,lastR):0,labels=data.map((r,i)=>MONTHS[+r.k.slice(5)-1].slice(0,5)+' '+r.k.slice(2,4)+(pd&&i===data.length-1?' *':''));
+  const nt=document.getElementById('cvnote');if(nt)nt.textContent=pd?'* '+MONTHS[+lastR.k.slice(5)-1]+' غير مكتمل (حتى '+pd+' '+MONTHS[+lastR.k.slice(5)-1]+')':'';
   const green=css('--green'),red=css('--red'),ink=css('--muted'),line=css('--line');
   let cfg;
   if(s.chart==='stack'){const cats=[...new Set(E.map(x=>x.cat))];const pal=[green,'#3B82A0','#A8650F','#8A6BB8','#B23A3A','#5D726D','#C9A227'];
     cfg={type:'bar',data:{labels,datasets:cats.map((c,i)=>({label:c,data:data.map(r=>E.filter(x=>x.k===r.k&&x.cat===c).reduce((a,x)=>a+x.v,0)),backgroundColor:pal[i%pal.length]}))},options:{scales:{x:{stacked:true},y:{stacked:true}}}}}
-  else if(s.chart==='profit')cfg={type:'bar',data:{labels,datasets:[{label:'صافي الربح',data:data.map(r=>r.net),backgroundColor:data.map(r=>r.net>=0?green:red)}]}};
-  else cfg={type:s.chart,data:{labels,datasets:[{label:s.name,data:data.map(s.val),borderColor:green,backgroundColor:s.chart==='bar'?green:green+'22',fill:s.chart==='line',tension:.3,pointRadius:3}]}};
+  else if(s.chart==='profit')cfg={type:'bar',data:{labels,datasets:[{label:'صافي الربح',data:data.map(r=>r.net),backgroundColor:data.map((r,i)=>(r.net>=0?green:red)+(pd&&i===data.length-1?'66':''))}]}};
+  else cfg={type:s.chart,data:{labels,datasets:[{label:s.name,data:data.map(s.val),borderColor:green,backgroundColor:s.chart==='bar'?data.map((r,i)=>pd&&i===data.length-1?green+'66':green):green+'22',fill:s.chart==='line',tension:.3,pointRadius:3,segment:{borderDash:c=>pd&&c.p1DataIndex===data.length-1?[6,4]:undefined}}]}};
   cfg.options=Object.assign({maintainAspectRatio:false,plugins:{legend:{display:s.chart==='stack',position:'bottom',labels:{color:ink,font:{family:'IBM Plex Sans Arabic'}}},tooltip:{callbacks:{label:c=>' '+(c.dataset.label||'')+': '+fmt(c.parsed.y)}}}},cfg.options||{});
   cfg.options.scales=Object.assign({x:{},y:{}},cfg.options.scales||{});
   for(const a of ['x','y'])Object.assign(cfg.options.scales[a],{ticks:{color:ink,font:{family:'IBM Plex Sans Arabic'}},grid:{color:line}});
