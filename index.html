@@ -280,7 +280,6 @@ function renderItems(){const I=itemsInfo(),g=I.g,dd=invDays();
   h+=list.length?list.map(x=>`<div class="doc ${cls(x)}"><div><b>${esc(x.name)}</b><div class="h">${sub(x)}</div></div><div class="num">${fmt(x.v)}</div></div>`).join(''):'<p class="sub">مفيش أصناف هنا 👍</p>';
   if(I.done.length)h+=`<p class="sub">✅ ${I.done.length} صنف اتقفل (اترجع / اتعدم / اتباع) ومش محسوب في الخطر.</p>`;
   return h}
-const f3=v=>(+v||0).toLocaleString('en-US',{minimumFractionDigits:3,maximumFractionDigits:3});
 function collInfo(){const st=(S['بداية التحصيل']||'2026-12-19').trim(),days=DAY.filter(x=>x.d>=st).slice().sort((a,b)=>a.d.localeCompare(b.d));
   const isCash=t=>/كاش|نقد|cash/i.test(t);let klPaid=0,caDep=0,fees=0;DEP.forEach(x=>{if(isCash(x.t))caDep+=x.v;else{klPaid+=x.v+x.fee;fees+=x.fee}});
   let left=klPaid;const open=[];days.forEach(x=>{const kl=x.kn+x.ln;const t=Math.min(left,kl);left-=t;if(kl-t>0.0005)open.push({d:x.d,v:kl-t,kn:x.kn,ln:x.ln,part:t>0})});
