@@ -104,7 +104,7 @@ function norm(s){return String(s??'').trim().replace(/[٠-٩]/g,d=>AR.indexOf(d)
 function num(s){s=norm(s);if(!s)return 0;const pct=/[%٪]/.test(s);s=s.replace(/[٬,\s%٪]/g,'').replace('٫','.');let n=parseFloat(s.replace(/[()]/g,''));if(isNaN(n))return 0;if(/^\(.*\)$/.test(s))n=-n;return pct?n/100:n}
 function ym(s){s=norm(s);let m=s.match(/^(\d{4})[-/](\d{1,2})/);if(m)return m[1]+'-'+m[2].padStart(2,'0');m=s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);if(m)return m[3]+'-'+m[2].padStart(2,'0');m=s.match(/^(\d{1,2})[-/](\d{4})$/);if(m)return m[2]+'-'+m[1].padStart(2,'0');return ''}
 function ymd(s){s=norm(s);const m=s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);return m?m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0'):''}
-let RAW={},DOCS=[],ITEMS=[],AP=null;
+let RAW={},DOCS=[],ITEMS=[],AP=null,DAY=[];
 const today=()=>{const n=new Date();return n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')+'-'+String(n.getDate()).padStart(2,'0')};
 const curK=()=>today().slice(0,7);
 const daysTo=d=>Math.round((new Date(d+'T00:00:00')-new Date(today()+'T00:00:00'))/864e5);
@@ -138,6 +138,7 @@ async function load(fromLogin){
     O=o.map(r=>({k:ym(r['الشهر']),item:r['البند'].trim(),type:r['النوع'].trim(),v:num(r['المبلغ'])})).filter(r=>r.k);
     DOCS=(await tab('المستندات').catch(()=>[])).map(r=>({type:(r['النوع']||'').trim(),name:(r['الاسم']||'').trim(),d:ymd(r['تاريخ الانتهاء']),v:num(r['تكلفة التجديد']),note:(r['ملاحظة']||'').trim()})).filter(x=>x.d&&(x.name||x.type)).sort((a,b)=>a.d.localeCompare(b.d));
     const ck=curK();DOCS.forEach(x=>{if(!x.v)return;const late=x.d.slice(0,7)<ck;O.push({k:late?ck:x.d.slice(0,7),item:'تجديد '+(x.type||'')+(x.name?' - '+x.name:'')+(late?' (منتهي '+dname(x.d)+')':''),type:'مستندات وإقامات',v:x.v,doc:1})});
+    DAY=(await tab('المبيعات اليومية').catch(()=>[])).map(r=>{const o={d:ymd(r['التاريخ']),kn:num(r['كي نت']),ln:num(r['Link']),ca:num(r['كاش']),cost:num(r['التكلفة']),n:num(r['عدد الفواتير']),disc:num(r['الخصومات']),note:(r['ملاحظة']||'').trim()};o.tot=o.kn+o.ln+o.ca;return o}).filter(x=>x.d).sort((a,b)=>b.d.localeCompare(a.d));
     ITEMS=(await tab('الأصناف').catch(()=>[])).map(r=>({name:(r['الصنف']||'').trim(),qty:num(r['الكمية']),v:num(r['قيمة التكلفة']),d:ymd(r['تاريخ الانتهاء']),slow:/^(نعم|ا?يوه|yes|y|✓)$/i.test((r['بطيء الحركة']||'').trim()),act:(r['الإجراء']||'').trim(),note:(r['ملاحظة']||'').trim()})).filter(x=>x.name);
     M.forEach(r=>{r.other=E.filter(x=>x.k===r.k).reduce((a,x)=>a+x.v,0);r.gross=r.sales-r.cogs;r.net=r.gross-r.sal-r.other});
     AP=buildAP(await tab('الموردين').catch(()=>[]),await tab('حركة الموردين').catch(()=>[]));
@@ -189,7 +190,7 @@ function render(){
     if(s.type==='flow'){const ytd=k=>M.filter(r=>r.k.slice(0,4)===k.slice(0,4)&&r.k<=k).reduce((a,r)=>a+s.val(r),0);v=ytd(L.k);hint=(id==='pl'?'صافي الربح ':'إجمالي ')+y;
       const ly=lastYearK(L.k);if(M.some(r=>r.k.startsWith(ly.slice(0,4))))chg=change(v,ytd(ly),s.goodUp)}
     else{const p=row(prevK(L.k));v=s.val(L);hint=s.hint;if(p)chg=change(v,s.val(p),s.goodUp)}
-    return `<button class="tile ${V.sec===id?'on':''}" onclick="go('${id}')"><div class="n">${s.name}</div><div class="v num">${fmt(v)}</div><div class="h">${hint} حتى ${dname(asOf(id,L))} ${chg}</div></button>`}).join('')+extraTiles()+apTile()+itemsTile()+calcTile();
+    return `<button class="tile ${V.sec===id?'on':''}" onclick="go('${id}')"><div class="n">${s.name}</div><div class="v num">${fmt(v)}</div><div class="h">${hint} حتى ${dname(asOf(id,L))} ${chg}</div></button>`}).join('')+extraTiles()+payTile()+apTile()+itemsTile()+calcTile();
   renderPanel();
 }
 
@@ -264,6 +265,14 @@ function renderItems(){const I=itemsInfo();
   h+=`<h3 class="dg">قربت تنتهي</h3>`+(I.exp.length?I.exp.map(x=>{const n=daysTo(x.d);return row(x,itCls(x.d),`الكمية ${x.qty||'—'} · ينتهي ${dname(x.d)} · ${n<0?'منتهي من '+(-n)+' يوم':'باقي '+n+' يوم'}`)}).join(''):'<p class="sub">مفيش أصناف هتنتهي خلال ٦ شهور 👍</p>');
   h+=`<h3 class="dg">بطيئة الحركة 🐢</h3>`+(I.slow.length?I.slow.map(x=>row(x,'slow',`الكمية ${x.qty||'—'}${x.d?' · ينتهي '+dname(x.d):''}`)).join(''):'<p class="sub">مفيش أصناف بطيئة مسجلة.</p>');
   return h}
+function payInfo(){const T={kn:0,ln:0,ca:0,tot:0,cost:0,ct:0,n:0};DAY.forEach(x=>{T.kn+=x.kn;T.ln+=x.ln;T.ca+=x.ca;T.tot+=x.tot;T.n+=x.n;if(x.cost){T.cost+=x.cost;T.ct+=x.tot}});const w=DAY.filter(x=>x.tot);T.from=w.length?w[w.length-1].d:'';T.to=w.length?w[0].d:'';return T}
+function payTile(){if(!DAY.length)return '';const T=payInfo(),p=v=>T.tot?Math.round(v/T.tot*100)+'%':'—';
+  return `<button class="tile ${V.sec==='pay'?'on':''}" onclick="go('pay')"><div class="n">طرق الدفع</div><div class="v num">${fmt(T.tot)}</div><div class="h">كي نت ${p(T.kn)} · Link ${p(T.ln)} · كاش ${p(T.ca)}${T.from?' · '+dname(T.from)+' – '+dname(T.to):''}</div></button>`}
+function renderPay(){const T=payInfo(),p=v=>T.tot?(v/T.tot*100).toFixed(1)+'%':'—',gp=T.ct-T.cost;
+  let h=`<h2>طرق الدفع والمبيعات اليومية</h2><p class="sub">من تقرير الفواتير${T.from?' · من '+dname(T.from)+' لحد '+dname(T.to):''} · ${T.n} فاتورة · كي نت وLink بينزلوا البنك تاني يوم ناقص عمولة البنك</p>`;
+  h+=`<div class="aging"><div class="ag"><div class="an">كي نت · ${p(T.kn)}</div><div class="av num">${fmt(T.kn)}</div></div><div class="ag"><div class="an">Link · ${p(T.ln)}</div><div class="av num">${fmt(T.ln)}</div></div><div class="ag"><div class="an">كاش · ${p(T.ca)}</div><div class="av num">${fmt(T.ca)}</div></div><div class="ag tot"><div class="an">الإجمالي</div><div class="av num">${fmt(T.tot)}</div></div>${T.cost?`<div class="ag ok"><div class="an">الربح · ${pct(gp/T.ct)}</div><div class="av num">${fmt(gp)}</div></div>`:''}</div>`;
+  h+=`<h3 class="dg">يوم بيوم</h3>`+DAY.map(x=>`<div class="doc ${x.tot?'ok':'slow'}"><div><b>${dname(x.d)}</b><div class="h">${x.tot?`كي نت ${fmt(x.kn)} · Link ${fmt(x.ln)} · كاش ${fmt(x.ca)}${x.n?' · '+x.n+' فاتورة':''}${x.cost?' · ربح '+fmt(x.tot-x.cost)+' ('+pct((x.tot-x.cost)/x.tot)+')':''}`:''}${x.note?(x.tot?' · ':'')+esc(x.note):''}</div></div><div class="num">${fmt(x.tot)}</div></div>`).join('');
+  return h}
 function calcTile(){return `<button class="tile ${V.sec==='calc'?'on':''}" onclick="go('calc')"><div class="n">حاسبة التسعير</div><div class="v">🧮</div><div class="h">من التكلفة لسعر البيع أو العكس</div></button>`}
 let CM='cost';
 const f3=n=>isFinite(n)?(Math.round(n*1000)/1000).toLocaleString('en-US',{minimumFractionDigits:3,maximumFractionDigits:3}):'—';
@@ -308,6 +317,7 @@ function pickK(k){V.k=k;renderPanel()}
 function renderPanel(){
   const id=V.sec,s=SECS[id],last=M[M.length-1];
   if(id==='ap'){document.getElementById('panel').innerHTML=renderAP();if(chart){chart.destroy();chart=null}return}
+  if(id==='pay'){document.getElementById('panel').innerHTML=renderPay();if(chart){chart.destroy();chart=null}return}
   if(id==='items'){document.getElementById('panel').innerHTML=renderItems();if(chart){chart.destroy();chart=null}return}
   if(id==='calc'){document.getElementById('panel').innerHTML=renderCalc();if(chart){chart.destroy();chart=null}setTimeout(()=>{const i=document.getElementById('c_amt');i&&i.focus()},50);return}
   if(id==='docs'){document.getElementById('panel').innerHTML=renderDocs();if(chart){chart.destroy();chart=null}return}
