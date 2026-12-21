@@ -90,7 +90,7 @@ button:focus-visible{outline:3px solid var(--green);outline-offset:2px}
 .cbar{display:grid;grid-template-columns:minmax(110px,1.2fr) 3fr auto;gap:6px 10px;align-items:center;font-size:.88rem;margin-bottom:6px}
 .cbar .tr{height:12px;border-radius:6px;background:var(--line);overflow:hidden;position:relative}.cbar .tr i{display:block;height:100%;background:var(--green);opacity:.35}.cbar .tr b{position:absolute;top:0;inset-inline-start:0;height:100%;background:var(--green)}
 .more{font:inherit;width:100%;margin-top:6px;padding:9px;border-radius:10px;border:1px dashed var(--line);background:transparent;color:var(--green);cursor:pointer;font-weight:600}
-.brandtag{display:flex;align-items:center;gap:6px;margin:4px 0 0;font-size:.82rem;font-weight:700;letter-spacing:.2px;color:#0E2148}
+.brandtag{display:flex;justify-content:flex-start;align-items:center;gap:6px;margin:4px 0 0;font-size:.82rem;font-weight:700;letter-spacing:.2px;color:#0E2148}
 .brandtag img{width:40px;height:auto}
 #splash{position:fixed;inset:0;z-index:999;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.5vh;transition:opacity .6s ease;cursor:pointer;overflow:hidden}
 #splash img{opacity:0}
@@ -111,7 +111,7 @@ function go(){if(started)return;started=1;sp.classList.add('go');setTimeout(spHi
 if(e.complete)go();else{e.onload=go;e.onerror=spHide}setTimeout(go,1500);})();
 </script>
 <div class="wrap">
-  <header class="hd"><div><h1 id="title">صيدلية برايم</h1><p class="brandtag" dir="ltr"><img src="eagle-128.png" alt="">Mazeed Finance</p><p id="asof">جارٍ تحميل البيانات...</p></div><button id="out" class="outb" onclick="logout()" style="display:none">خروج</button></header>
+  <header class="hd"><div><h1 id="title">صيدلية برايم</h1><p class="brandtag"><img src="eagle-128.png" alt=""><bdi dir="ltr">Mazeed Finance</bdi></p><p id="asof">جارٍ تحميل البيانات...</p></div><button id="out" class="outb" onclick="logout()" style="display:none">خروج</button></header>
   <nav id="tabs" class="tabs" role="tablist"></nav>
   <section id="status"></section>
   <section class="tiles" id="tiles"></section>
