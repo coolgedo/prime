@@ -206,6 +206,8 @@ const DATEKEY={bank:'البنك',sales:'المبيعات',inv:'المخزون',s
 function eom(k){return k+'-'+String(new Date(+k.slice(0,4),+k.slice(5),0).getDate()).padStart(2,'0')}
 function asOf(id,r){const d=D[DATEKEY[id]]||'';if(d&&d.startsWith(r.k))return d;if(r.upd&&r.upd.startsWith(r.k)&&r===M[M.length-1])return r.upd;return eom(r.k)}
 function latestFor(id){const d=D[DATEKEY[id]]||'';const r=d&&row(d.slice(0,7));return r||M[M.length-1]}
+function hasData(id){const s=SECS[id];if(!s)return true;if(id==='other')return E.length>0||M.some(r=>r.other);return M.some(r=>s.val(r))}
+const NODATA='لا توجد بيانات مسجلة بعد';
 function partialDay(id,r){const a=asOf(id,r);return a<eom(r.k)?+a.slice(8):0}
 function daySum(from,to,f){return DAY.filter(x=>x.d>=from&&x.d<=to).reduce((a,x)=>a+f(x),0)}
 function samePeriod(r,id){const d=partialDay(id,r);if(!d||!DAY.length)return null;const pk=prevK(r.k),pd=Math.min(d,+eom(pk).slice(8)),pd2=String(pd).padStart(2,'0');
@@ -229,9 +231,10 @@ const TABS=[{id:'home',ic:'🏠',n:'الملخص'},{id:'sales',ic:'📈',n:'ال
 const tabOf=sec=>(TABS.find(t=>t.secs&&t.secs.includes(sec))||TABS[1]).id;
 function tileMap(){const T={};
   secs().forEach(([id,s])=>{const L=latestFor(id),y=L.k.slice(0,4);let v,hint,chg='';
-    if(s.type==='flow'){const ytd=k=>M.filter(r=>r.k.slice(0,4)===k.slice(0,4)&&r.k<=k).reduce((a,r)=>a+s.val(r),0);v=ytd(L.k);hint=(id==='pl'?'صافي الربح ':'إجمالي ')+y;
+    if(s.type==='flow'){const ytd=k=>M.filter(r=>r.k.slice(0,4)===k.slice(0,4)&&r.k<=k).reduce((a,r)=>a+s.val(r),0);v=ytd(L.k);hint=(id==='pl'?((hasData('sal')&&hasData('other'))?'صافي الربح ':'قبل الرواتب والمصروفات (لم تُسجَّل) · '):'إجمالي ')+y;
       const ly=lastYearK(L.k);if(M.some(r=>r.k.startsWith(ly.slice(0,4))))chg=change(v,ytd(ly),s.goodUp)}
     else{const p=row(prevK(L.k));v=s.val(L);hint=s.hint;if(p)chg=change(v,s.val(p),s.goodUp)}
+    if(s.type==='flow'&&!hasData(id)){T[id]=`<button class="tile ${V.sec===id?'on':''}" onclick="go('${id}')"><div class="n">${s.name}</div><div class="v" style="font-size:1.05rem;color:var(--muted)">${NODATA}</div><div class="h">ستظهر الأرقام فور تسجيلها</div></button>`;return}
     if(id==='bank'&&!v){T[id]=`<button class="tile ${V.sec===id?'on':''}" onclick="go('${id}')"><div class="n">${s.name}</div><div class="v" style="font-size:1.05rem">⏳ بانتظار كشف البنك</div><div class="h">سيظهر الرصيد فور تسجيل الكشف</div></button>`;return}
     T[id]=`<button class="tile ${V.sec===id?'on':''}" onclick="go('${id}')"><div class="n">${s.name}</div><div class="v num">${fmt(v)}</div><div class="h">${hint} حتى ${dname(asOf(id,L))} ${chg}</div></button>`});
   Object.assign(T,extraTiles());T.coll=collTiles();T.pay=payTile();T.ap=apTile();T.items=itemsTile();T.calc=calcTile();T.ana=anaTile();return T}
@@ -338,16 +341,16 @@ const IT_ORDER={bad:0,warn:1,ok:2,slow:3,nd:4,'':5};
 const IT_LBL={bad:'🔴 منتهي / خلال شهر',warn:'🟡 خلال ١–٣ أشهر',ok:'🟢 خلال ٣–٦ أشهر',slow:'🐢 بطيء الحركة',nd:'⚪ بدون تاريخ – يُراجع على الرف'};
 let ITF='all';
 function itemsInfo(){const open=ITEMS.filter(x=>!x.done),g={bad:[],warn:[],ok:[],slow:[],nd:[]};
-  open.forEach(x=>{const c=itCat(x);if(g[c])g[c].push(x);if(x.slow)g.slow.push(x)});
-  const risk=new Set([...g.bad,...g.warn,...g.slow]);const sum=a=>a.reduce((t,x)=>t+x.v,0);
-  return {g,open,done:ITEMS.filter(x=>x.done),risk:sum([...risk]),sum}}
+  open.forEach(x=>{const c=itCat(x);if(c==='bad'||c==='warn')g[c].push(x);else if(x.slow)g.slow.push(x);else if(g[c])g[c].push(x)});
+  const sum=a=>a.reduce((t,x)=>t+x.v,0);
+  return {g,open,done:ITEMS.filter(x=>x.done),risk:sum(g.bad)+sum(g.warn)+sum(g.slow),sum}}
 function invDays(){const L=M.length?M[M.length-1]:null;if(!L||!L.inv||!L.cogs)return 0;const d=L.cogs/daysCovered(L);return d?Math.round(L.inv/d):0}
 function itemsTile(){if(!ITEMS.length)return '';const I=itemsInfo(),g=I.g,dd=invDays();
-  return `<button class="tile ${V.sec==='items'?'on':''}" onclick="go('items')"><div class="n">صلاحية وحركة المخزون</div><div class="v num">${fmt(I.risk)}</div><div class="h">معرّض للخطر · ${g.bad.length?'🔴 '+g.bad.length+' ':''}${g.warn.length?'🟡 '+g.warn.length+' ':''}${g.slow.length?'🐢 '+g.slow.length+' ':''}${g.nd.length?'⚪ '+g.nd.length:''}${dd?' · المخزون يكفي '+dd+' يوم':''}</div></button>`}
+  return `<button class="tile ${V.sec==='items'?'on':''}" onclick="go('items')"><div class="n">المخزون المعرّض للخطر</div><div class="v num">${fmt(I.risk)}</div><div class="h">🔴 + 🟡 + 🐢 · ${g.bad.length?'🔴 '+g.bad.length+' ':''}${g.warn.length?'🟡 '+g.warn.length+' ':''}${g.slow.length?'🐢 '+g.slow.length+' ':''}${g.nd.length?'⚪ '+g.nd.length:''}${dd?' · المخزون يكفي '+dd+' يوم':''}</div></button>`}
 function renderItems(){const I=itemsInfo(),g=I.g,dd=invDays();
   const sub=x=>{const n=x.d?daysTo(x.d):null;return `الكمية ${x.qty||'—'}${x.d?' · '+(n<0?'انتهى '+dname(x.d):'ينتهي '+dname(x.d)+' (متبقٍ '+n+' يوم)'):''}${x.last?' · آخر بيع: '+(/^\d{4}-/.test(x.last)?dname(x.last):esc(x.last)):''}${x.slow&&itCat(x)!=='slow'?' · 🐢 بطيء':''}${x.act?' · الإجراء: '+esc(x.act):''}${x.note?' · '+esc(x.note):''}`};
   const cls=x=>{const c=itCat(x);return c==='nd'?'slow':c||'slow'};
-  let h=`<h2>صلاحية وحركة المخزون</h2><p class="sub">مبالغ معرّضة للخطر: <b class="num">${fmt(I.risk)}</b> (🔴 + 🟡 + 🐢)${dd?' · المخزون يكفي نحو <b>'+dd+' يوم</b> من المبيعات (المعدل المقبول ٣٠–٤٥)':''} · اضغط على أي مربع لتصفية القائمة</p>`;
+  let h=`<h2>المخزون المعرّض للخطر</h2><p class="sub">الإجمالي <b class="num">${fmt(I.risk)}</b> = 🔴 منتهي أو خلال شهر + 🟡 خلال ١–٣ أشهر + 🐢 بطيء الحركة. كل صنف محسوب في مربع واحد فقط؛ الصنف المنتهي وبطيء الحركة معًا يُحسب ضمن 🔴 أو 🟡. مربعا 🟢 و⚪ للمتابعة وغير داخلين في الإجمالي${dd?' · المخزون يكفي نحو <b>'+dd+' يوم</b> من المبيعات (المعدل المقبول ٣٠–٤٥)':''} · اضغط على أي مربع لتصفية القائمة</p>`;
   h+=`<div class="aging itf">${['bad','warn','ok','slow','nd'].map(k=>`<button class="ag ${k==='nd'?'':k==='slow'?'warn':k} ${ITF===k?'sel':''}" onclick="ITF=ITF==='${k}'?'all':'${k}';renderPanel()"><div class="an">${IT_LBL[k]}</div><div class="av num">${fmt(I.sum(g[k]))}</div><div class="an">${g[k].length} صنف</div></button>`).join('')}</div>`;
   let list=ITF==='all'?[...g.bad,...g.warn,...g.ok,...g.slow.filter(x=>!['bad','warn','ok'].includes(itCat(x))),...g.nd.filter(x=>!x.slow)]:g[ITF];
   list=[...new Set(list)];if(ITF!=='all')list.sort((a,b)=>ITF==='slow'||ITF==='nd'?b.v-a.v:a.d.localeCompare(b.d));
@@ -361,13 +364,13 @@ function collInfo(){const st=(S['بداية التحصيل']||'2026-12-19').trim
   const kl=open.reduce((a,x)=>a+x.v,0),ca=days.reduce((a,x)=>a+x.ca,0)-caDep,to=days.length?days[days.length-1].d:'';
   const lastDep=DEP.length?DEP.map(x=>x.d).sort().pop():'';return {st,kl,ca,open,to,fees,lastDep,klPaid,caDep,dep:DEP.slice().sort((a,b)=>b.d.localeCompare(a.d))}}
 function collTiles(){if(!DAY.length)return '';const C=collInfo(),late=C.open.filter(x=>daysTo(x.d)<-2).length;
-  return `<button class="tile ${V.sec==='coll'?'on':''}" onclick="go('coll')"><div class="n">💳 كي نت ولينك تحت التحصيل</div><div class="v num">${f3(C.kl)}</div><div class="h">حتى ${dname(C.to)} · ${C.open.length} يوم لم تُودَع في البنك بعد${late?' · ⚠️ '+late+' أقدم من يومين':''}${C.lastDep?'':' · لم تتم مطابقة كشف البنك بعد'}</div></button>
-  <button class="tile ${V.sec==='coll'?'on':''}" onclick="go('coll')"><div class="n">💵 النقد في الصيدلية</div><div class="v num">${f3(C.ca)}</div><div class="h">حتى ${dname(C.to)} · قارنه بالنقد الموجود في الدرج</div></button>`}
+  return `<button class="tile ${V.sec==='coll'?'on':''}" onclick="go('coll')"><div class="n">💳 كي نت ولينك تحت التحصيل</div><div class="v num">${fmt(C.kl)}</div><div class="h">حتى ${dname(C.to)} · ${C.open.length} يوم لم تُودَع في البنك بعد${late?' · ⚠️ '+late+' أقدم من يومين':''}${C.lastDep?'':' · لم تتم مطابقة كشف البنك بعد'}</div></button>
+  <button class="tile ${V.sec==='coll'?'on':''}" onclick="go('coll')"><div class="n">💵 النقد في الصيدلية</div><div class="v num">${fmt(C.ca)}</div><div class="h">حتى ${dname(C.to)} · قارنه بالنقد الموجود في الدرج</div></button>`}
 function renderColl(){const C=collInfo();
   let h=`<h2>التحصيل والإيداعات</h2><p class="sub">من ${dname(C.st)} إلى ${dname(C.to)} · ${C.lastDep?'آخر إيداع متطابق مع كشف البنك: '+dname(C.lastDep):'لم يصل كشف البنك بعد — جميع المبالغ ما زالت تحت التحصيل'}</p>`;
-  h+=`<div class="aging"><div class="ag warn"><div class="an">💳 كي نت ولينك تحت التحصيل</div><div class="av num">${f3(C.kl)}</div></div><div class="ag ok"><div class="an">💵 النقد في الصيدلية</div><div class="av num">${f3(C.ca)}</div></div>${C.fees?`<div class="ag"><div class="an">عمولة البنك${C.klPaid?' · '+pct(C.fees/C.klPaid):''}</div><div class="av num">${fmt(C.fees)}</div></div>`:''}</div>`;
-  h+=`<h3 class="dg">كي نت ولينك لم تُودَع في البنك بعد</h3>`+(C.open.length?C.open.map(x=>`<div class="doc ${daysTo(x.d)<-2?'bad':'warn'}"><div><b>مبيعات ${dname(x.d)}</b><div class="h">كي نت ${f3(x.kn)} · Link ${f3(x.ln)}${x.part?' · أُودِع جزء منها':''}${daysTo(x.d)<-2?' · ⚠️ مضى عليها أكثر من يومين':''}</div></div><div class="num">${f3(x.v)}</div></div>`).join(''):'<p class="sub">أُودِعت جميعها في البنك 👍</p>');
-  if(C.dep.length)h+=`<h3 class="dg">الإيداعات التي وصلت إلى البنك</h3>`+C.dep.map(x=>`<div class="doc ok"><div><b>${dname(x.d)} · ${esc(x.t||'كي نت ولينك')}</b><div class="h">${x.fee?'عمولة البنك '+fmt(x.fee):''}${x.note?(x.fee?' · ':'')+esc(x.note):''}</div></div><div class="num">${f3(x.v)}</div></div>`).join('');
+  h+=`<div class="aging"><div class="ag warn"><div class="an">💳 كي نت ولينك تحت التحصيل</div><div class="av num">${f3c(C.kl)}</div></div><div class="ag ok"><div class="an">💵 النقد في الصيدلية</div><div class="av num">${f3c(C.ca)}</div></div>${C.fees?`<div class="ag"><div class="an">عمولة البنك${C.klPaid?' · '+pct(C.fees/C.klPaid):''}</div><div class="av num">${f3c(C.fees)}</div></div>`:''}</div>`;
+  h+=`<h3 class="dg">كي نت ولينك لم تُودَع في البنك بعد</h3>`+(C.open.length?C.open.map(x=>`<div class="doc ${daysTo(x.d)<-2?'bad':'warn'}"><div><b>مبيعات ${dname(x.d)}</b><div class="h">كي نت ${f3c(x.kn)} · Link ${f3c(x.ln)}${x.part?' · أُودِع جزء منها':''}${daysTo(x.d)<-2?' · ⚠️ مضى عليها أكثر من يومين':''}</div></div><div class="num">${f3c(x.v)}</div></div>`).join(''):'<p class="sub">أُودِعت جميعها في البنك 👍</p>');
+  if(C.dep.length)h+=`<h3 class="dg">الإيداعات التي وصلت إلى البنك</h3>`+C.dep.map(x=>`<div class="doc ok"><div><b>${dname(x.d)} · ${esc(x.t||'كي نت ولينك')}</b><div class="h">${x.fee?'عمولة البنك '+fmt(x.fee):''}${x.note?(x.fee?' · ':'')+esc(x.note):''}</div></div><div class="num">${f3c(x.v)}</div></div>`).join('');
   return h}
 // ---------- item sales analysis ----------
 function parseSaleI(rows){if(!rows.length)return {ms:[],rows:[]};const ms=[...new Set(Object.keys(rows[0]).map(k=>(k.match(/^(\d{4}-\d{2}) مبيعات$/)||[])[1]).filter(Boolean))].sort();
@@ -415,6 +418,7 @@ function renderPay(){const T=payInfo(),p=v=>T.tot?(v/T.tot*100).toFixed(1)+'%':'
 function calcTile(){return `<button class="tile ${V.sec==='calc'?'on':''}" onclick="go('calc')"><div class="n">حاسبة التسعير</div><div class="v">🧮</div><div class="h">من التكلفة لسعر البيع أو العكس</div></button>`}
 let CM='cost';
 const f3=n=>isFinite(n)?(Math.round(n*1000)/1000).toLocaleString('en-US',{minimumFractionDigits:3,maximumFractionDigits:3}):'—';
+const f3c=n=>f3(n)+(CUR?' '+CUR:'');
 function pctIn(k,d){const v=num(S[k]);return Math.round((v||d)*1000)/10}
 function renderCalc(){
   return `<h2>حاسبة التسعير</h2><p class="sub">أدخل المبلغ لتعرض الحاسبة التفاصيل، ويمكنك تعديل النسب حسب كل حالة.</p>
@@ -464,6 +468,7 @@ function renderPanel(){
   if(id==='calc'){document.getElementById('panel').innerHTML=renderCalc();if(chart){chart.destroy();chart=null}setTimeout(()=>{const i=document.getElementById('c_amt');i&&i.focus()},50);return}
   if(id==='docs'){document.getElementById('panel').innerHTML=renderDocs();if(chart){chart.destroy();chart=null}return}
   if(id==='obl'){document.getElementById('panel').innerHTML=renderObl();drawObl();return}
+  if(s&&!hasData(id)){document.getElementById('panel').innerHTML=`<h2>${s.name}</h2><div class="msg">📭 ${NODATA}<br><small>ستظهر الأرقام والرسم البياني هنا فور تسجيلها.</small></div>`;if(chart){chart.destroy();chart=null}return}
   const years=[...new Set(M.map(r=>+r.k.slice(0,4)))].sort((a,b)=>b-a);
   if(V.y===null)V.y=years[0];
   if(V.k===null){const L=latestFor(id);V.k=L.k.startsWith(V.y)?L.k:(M.filter(r=>r.k.startsWith(V.y)).slice(-1)[0]?.k||last.k)}
@@ -473,7 +478,7 @@ function renderPanel(){
   const yTot=s.type==='flow'?yr.reduce((a,r)=>a+s.val(r),0):s.val(yr[yr.length-1]);
   h+=`<p class="sub">${s.type==='flow'?'إجمالي '+V.y:'الرصيد في آخر شهر مسجل في '+V.y}: <b class="num">${fmt(yTot)}</b></p>`;
   h+=`<div class="grid">${MONTHS.map((mn,i)=>{const k=V.y+'-'+String(i+1).padStart(2,'0'),r=row(k);
-     return r?`<button class="cell ${k===V.k?'on':''}" onclick="pickK('${k}')"><div class="l">${mn}</div><div class="v num">${fmt(s.val(r))}</div></button>`:`<div class="cell empty"><div class="l">${mn}</div><div class="v">—</div></div>`}).join('')}</div>`;
+     return r?`<button class="cell ${k===V.k?'on':''}" onclick="pickK('${k}')"><div class="l">${mn}</div><div class="v num">${s.type==='bal'&&!s.val(r)?'<span style="color:var(--muted);font-size:.8rem">لا توجد لقطة</span>':fmt(s.val(r))}</div></button>`:`<div class="cell empty"><div class="l">${mn}</div><div class="v">—</div></div>`}).join('')}</div>`;
   h+=`<div class="detail">${detail(id,row(V.k))}</div>`;
   document.getElementById('panel').innerHTML=h;
   drawChart(id);
@@ -482,21 +487,23 @@ function renderPanel(){
 function kv(pairs){return `<div class="kv">${pairs.map(([a,b,c])=>`<div class="${c||''}">${a}</div><div class="${c||''}">${b}</div>`).join('')}</div>`}
 function detail(id,r){
   if(!r)return '';const p=row(prevK(r.k)),ly=row(lastYearK(r.k)),s=SECS[id];
+  if(s.type==='bal'&&!s.val(r))return `<h3 style="margin:0 0 8px;font-size:1rem">${mname(r.k)}</h3><p class="sub">📭 لا توجد لقطة ${id==='inv'?'مخزون':'رصيد بنك'} مسجلة لهذا الشهر، والقيمة ليست صفرًا بالضرورة.</p>`;
   let h=`<h3 style="margin:0 0 8px;font-size:1rem">${mname(r.k)} <small style="color:var(--muted);font-weight:400">· ${id==='pl'?'المبيعات حتى '+dname(asOf('sales',r))+' · المصروفات حتى '+dname(asOf('other',r)):'حتى '+dname(asOf(id,r))}</small></h3>`;
   const base=[[s.name,fmt(s.val(r))]];
   const SP=(id==='sales'||id==='pl')?samePeriod(r,id==='pl'?'sales':id):null;
   if(SP&&id==='sales'){base.push(['مقارنة بنفس الفترة ('+SP.lbl+')',`${fmt(SP.ps)} ${change(SP.cs,SP.ps,true)}`]);if(p)base.push([MONTHS[+p.k.slice(5)-1]+' كامل',fmt(s.val(p))]);base.push(['المتوقع لآخر الشهر بنفس المعدل',fmt(r.sales/SP.d*SP.dim)])}
   else if(SP&&id==='pl'){base.push(['مجمل الربح مقارنة بنفس الفترة ('+SP.lbl+')',`${fmt(SP.cg)} مقابل ${fmt(SP.pg)} ${change(SP.cg,SP.pg,true)}`]);if(p)base.push(['صافي ربح '+MONTHS[+p.k.slice(5)-1]+' كامل',fmt(s.val(p))])}
-  else if(p)base.push(['مقارنة بالشهر السابق',`${fmt(s.val(p))} ${change(s.val(r),s.val(p),s.goodUp)}`]);
+  else if(p&&(s.type!=='bal'||s.val(p)))base.push(['مقارنة بالشهر السابق',`${fmt(s.val(p))} ${change(s.val(r),s.val(p),s.goodUp)}`]);
   if(ly)base.push(['نفس الشهر العام الماضي',`${fmt(s.val(ly))} ${change(s.val(r),s.val(ly),s.goodUp)}`]);
   if(id==='bank'&&p)base.push(['صافي الحركة خلال الشهر',fmt(r.bank-p.bank)]);
   if(id==='sales')base.push(['متوسط المبيعات اليومي',fmt(r.sales/daysCovered(r))]);
   if(id==='inv'){const daily=r.cogs/daysCovered(r);if(daily)base.push(['المخزون يكفي تقريبًا',Math.round(r.inv/daily)+' يوم']);
-    if(yes('إظهار أصناف قربت تنتهي')&&r.exp)base.push(['أصناف قاربت على انتهاء صلاحيتها',`${fmt(r.exp)} (${pct(r.exp/r.inv)})`]);
+    if(ITEMS.length&&r===M[M.length-1]){const rk=itemsInfo().risk;base.push(['المخزون المعرّض للخطر',`${fmt(rk)} (${pct(rk/r.inv)})`])}
+    else if(yes('إظهار أصناف قربت تنتهي')&&r.exp)base.push(['المخزون المعرّض للخطر',`${fmt(r.exp)} (${pct(r.exp/r.inv)})`]);
     if(r.sup)base.push(['رصيد الموردين حتى '+dname(asOf('sup',r)),fmt(r.sup)])}
   if(id==='other'){const by={};E.filter(x=>x.k===r.k).forEach(x=>by[x.cat]=(by[x.cat]||0)+x.v);const mx=Math.max(...Object.values(by),1);
     return h+kv(base)+`<h3 style="font-size:.95rem;margin:14px 0 6px">حسب البند</h3>`+Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([c,v])=>`<div style="margin-bottom:8px"><div style="display:flex;justify-content:space-between"><span>${esc(c)}</span><b class="num">${fmt(v)}</b></div><div class="bar" style="width:${v/mx*100}%"></div></div>`).join('')}
-  if(id==='pl'){const sl=r.sales||1;return h+kv([['المبيعات',fmt(r.sales)],['تكلفة المبيعات','− '+fmt(r.cogs)],['مجمل الربح',`${fmt(r.gross)} (${pct(r.gross/sl)})`,'tot'],['الرواتب','− '+fmt(r.sal)],['المصروفات الأخرى','− '+fmt(r.other)],['صافي الربح',`<span class="${r.net>=0?'up':'down'}">${fmt(r.net)} (${pct(r.net/sl)})</span>`,'tot']])+(SP?`<p class="sub" style="margin-top:10px">مجمل الربح مقارنة بنفس الفترة (${SP.lbl}): <span class="num">${fmt(SP.pg)}</span> ${change(SP.cg,SP.pg,true)}${p?` · صافي ربح ${MONTHS[+p.k.slice(5)-1]} كامل: <span class="num">${fmt(p.net)}</span>`:''}</p>`:p?`<p class="sub" style="margin-top:10px">صافي ربح الشهر السابق: <span class="num">${fmt(p.net)}</span> ${change(r.net,p.net,true)}</p>`:'')}
+  if(id==='pl'){const sl=r.sales||1;return h+kv([['المبيعات',fmt(r.sales)],['تكلفة المبيعات','− '+fmt(r.cogs)],['مجمل الربح',`${fmt(r.gross)} (${pct(r.gross/sl)})`,'tot'],['الرواتب',hasData('sal')?'− '+fmt(r.sal):'<span style="color:var(--muted)">لم تُسجَّل بعد</span>'],['المصروفات الأخرى',hasData('other')?'− '+fmt(r.other):'<span style="color:var(--muted)">لم تُسجَّل بعد</span>'],['صافي الربح',`<span class="${r.net>=0?'up':'down'}">${fmt(r.net)} (${pct(r.net/sl)})</span>`,'tot']])+(SP?`<p class="sub" style="margin-top:10px">مجمل الربح مقارنة بنفس الفترة (${SP.lbl}): <span class="num">${fmt(SP.pg)}</span> ${change(SP.cg,SP.pg,true)}${p?` · صافي ربح ${MONTHS[+p.k.slice(5)-1]} كامل: <span class="num">${fmt(p.net)}</span>`:''}</p>`:p?`<p class="sub" style="margin-top:10px">صافي ربح الشهر السابق: <span class="num">${fmt(p.net)}</span> ${change(r.net,p.net,true)}</p>`:'')}
   return h+kv(base);
 }
 
@@ -516,10 +523,10 @@ function drawChart(id){
   if(s.chart==='stack'){const cats=[...new Set(E.map(x=>x.cat))];const pal=[green,'#3B82A0','#A8650F','#8A6BB8','#B23A3A','#5D726D','#C9A227'];
     cfg={type:'bar',data:{labels,datasets:cats.map((c,i)=>({label:c,data:data.map(r=>E.filter(x=>x.k===r.k&&x.cat===c).reduce((a,x)=>a+x.v,0)),backgroundColor:pal[i%pal.length]}))},options:{scales:{x:{stacked:true},y:{stacked:true}}}}}
   else if(s.chart==='profit')cfg={type:'bar',data:{labels,datasets:[{label:'صافي الربح',data:data.map(r=>r.net),backgroundColor:data.map((r,i)=>(r.net>=0?green:red)+(pd&&i===data.length-1?'66':''))}]}};
-  else cfg={type:s.chart,data:{labels,datasets:[{label:s.name,data:data.map(s.val),borderColor:green,backgroundColor:s.chart==='bar'?data.map((r,i)=>pd&&i===data.length-1?green+'66':green):green+'22',fill:s.chart==='line',tension:.3,pointRadius:3,segment:{borderDash:c=>pd&&c.p1DataIndex===data.length-1?[6,4]:undefined}}]}};
+  else cfg={type:s.chart,data:{labels,datasets:[{label:s.name,data:data.map(r=>s.type==='bal'&&!s.val(r)?null:s.val(r)),spanGaps:false,borderColor:green,backgroundColor:s.chart==='bar'?data.map((r,i)=>pd&&i===data.length-1?green+'66':green):green+'22',fill:s.chart==='line',tension:.3,pointRadius:3,segment:{borderDash:c=>pd&&c.p1DataIndex===data.length-1?[6,4]:undefined}}]}};
   cfg.options=Object.assign({maintainAspectRatio:false,plugins:{legend:{display:s.chart==='stack',position:'bottom',labels:{color:ink,font:{family:'IBM Plex Sans Arabic'}}},tooltip:{callbacks:{label:c=>' '+(c.dataset.label||'')+': '+fmt(c.parsed.y)}}}},cfg.options||{});
   cfg.options.scales=Object.assign({x:{},y:{}},cfg.options.scales||{});
-  for(const a of ['x','y'])Object.assign(cfg.options.scales[a],{ticks:{color:ink,font:{family:'IBM Plex Sans Arabic'}},grid:{color:line}});
+  for(const a of ['x','y'])Object.assign(cfg.options.scales[a],{ticks:{color:ink,font:{family:'IBM Plex Sans Arabic'}},grid:{color:line}});cfg.options.scales.y.beginAtZero=true;
   cfg.options.onClick=(e,els)=>{if(els.length){const r=data[els[0].index];V.y=+r.k.slice(0,4);V.k=r.k;renderPanel()}};
   if(chart)chart.destroy();chart=new Chart(document.getElementById('cv'),cfg);
 }
