@@ -216,13 +216,14 @@ const SECS={
 const secs=()=>Object.entries(SECS).filter(([,s])=>!s.show||s.show());
 
 // ---------- render ----------
-const TABS=[{id:'home',ic:'🏠',n:'الملخص'},{id:'sales',ic:'📈',n:'المبيعات',secs:['sales','pl','pay','ana']},{id:'money',ic:'💰',n:'النقدية',secs:['coll','bank','obl','sal','other']},{id:'sup',ic:'🚚',n:'الموردين',secs:['ap']},{id:'stock',ic:'📦',n:'المخزون',secs:['items','inv','docs','calc']}];
+const TABS=[{id:'home',ic:'🏠',n:'الملخص'},{id:'sales',ic:'📈',n:'المبيعات والأرباح',secs:['sales','pl','sal','other','pay','ana']},{id:'money',ic:'💰',n:'النقدية',secs:['coll','bank','obl']},{id:'sup',ic:'🚚',n:'الموردين',secs:['ap']},{id:'stock',ic:'📦',n:'المخزون',secs:['items','inv','docs','calc']}];
 const tabOf=sec=>(TABS.find(t=>t.secs&&t.secs.includes(sec))||TABS[1]).id;
 function tileMap(){const T={};
   secs().forEach(([id,s])=>{const L=latestFor(id),y=L.k.slice(0,4);let v,hint,chg='';
     if(s.type==='flow'){const ytd=k=>M.filter(r=>r.k.slice(0,4)===k.slice(0,4)&&r.k<=k).reduce((a,r)=>a+s.val(r),0);v=ytd(L.k);hint=(id==='pl'?'صافي الربح ':'إجمالي ')+y;
       const ly=lastYearK(L.k);if(M.some(r=>r.k.startsWith(ly.slice(0,4))))chg=change(v,ytd(ly),s.goodUp)}
     else{const p=row(prevK(L.k));v=s.val(L);hint=s.hint;if(p)chg=change(v,s.val(p),s.goodUp)}
+    if(id==='bank'&&!v){T[id]=`<button class="tile ${V.sec===id?'on':''}" onclick="go('${id}')"><div class="n">${s.name}</div><div class="v" style="font-size:1.05rem">⏳ بانتظار كشف البنك</div><div class="h">سيظهر الرصيد فور تسجيل الكشف</div></button>`;return}
     T[id]=`<button class="tile ${V.sec===id?'on':''}" onclick="go('${id}')"><div class="n">${s.name}</div><div class="v num">${fmt(v)}</div><div class="h">${hint} حتى ${dname(asOf(id,L))} ${chg}</div></button>`});
   Object.assign(T,extraTiles());T.coll=collTiles();T.pay=payTile();T.ap=apTile();T.items=itemsTile();T.calc=calcTile();T.ana=anaTile();return T}
 function alerts(){const A=[];
