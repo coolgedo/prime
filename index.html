@@ -113,7 +113,7 @@ var anim=0,ready=0;
 window.spHide=function(){if(!sp||sp.classList.contains('out'))return;sp.classList.add('out');setTimeout(function(){sp.remove()},700)};
 function chk(){if(anim&&ready)setTimeout(spHide,400);else if(anim)sp.classList.add('wait')}
 window.spReady=function(){ready=1;chk()};
-function go(){if(started)return;started=1;sp.classList.add('go');setTimeout(function(){anim=1;chk()},2600);setTimeout(spHide,25000)}
+function go(){if(started)return;started=1;sp.classList.add('go');setTimeout(function(){anim=1;chk()},4800);setTimeout(spHide,25000)}
 if(e.complete)go();else{e.onload=go;e.onerror=spHide}setTimeout(go,1500);})();
 </script>
 <div class="wrap">
