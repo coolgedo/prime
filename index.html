@@ -77,6 +77,7 @@ button:focus-visible{outline:3px solid var(--green);outline-offset:2px}
 .ag{border:1px solid var(--line);border-radius:10px;padding:8px 10px}.ag .an{font-size:.8rem;color:var(--muted)}.ag .av{font-weight:700;margin-top:2px}
 .ag.ok{background:var(--okbg)}.ag.warn{background:var(--amberbg)}.ag.bad{background:var(--redbg)}.ag.tot{background:var(--mint)}
 .agmini{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.chip{font-size:.78rem;border-radius:999px;padding:3px 9px;border:1px solid var(--line)}
+.itf{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}.itf .ag{font:inherit;color:inherit;text-align:start;cursor:pointer}.itf .ag.sel{outline:3px solid var(--ink);outline-offset:-1px}
 .chip.ok{background:var(--okbg)}.chip.warn{background:var(--amberbg)}.chip.bad{background:var(--redbg)}
 </style>
 </head>
@@ -139,13 +140,13 @@ async function load(fromLogin){
     DOCS=(await tab('المستندات').catch(()=>[])).map(r=>({type:(r['النوع']||'').trim(),name:(r['الاسم']||'').trim(),d:ymd(r['تاريخ الانتهاء']),v:num(r['تكلفة التجديد']),note:(r['ملاحظة']||'').trim()})).filter(x=>x.d&&(x.name||x.type)).sort((a,b)=>a.d.localeCompare(b.d));
     const ck=curK();DOCS.forEach(x=>{if(!x.v)return;const late=x.d.slice(0,7)<ck;O.push({k:late?ck:x.d.slice(0,7),item:'تجديد '+(x.type||'')+(x.name?' - '+x.name:'')+(late?' (منتهي '+dname(x.d)+')':''),type:'مستندات وإقامات',v:x.v,doc:1})});
     DAY=(await tab('المبيعات اليومية').catch(()=>[])).map(r=>{const o={d:ymd(r['التاريخ']),kn:num(r['كي نت']),ln:num(r['Link']),ca:num(r['كاش']),cost:num(r['التكلفة']),n:num(r['عدد الفواتير']),disc:num(r['الخصومات']),note:(r['ملاحظة']||'').trim()};o.tot=o.kn+o.ln+o.ca;return o}).filter(x=>x.d).sort((a,b)=>b.d.localeCompare(a.d));
-    ITEMS=(await tab('الأصناف').catch(()=>[])).map(r=>({name:(r['الصنف']||'').trim(),qty:num(r['الكمية']),v:num(r['قيمة التكلفة']),d:ymd(r['تاريخ الانتهاء']),slow:/^(نعم|ا?يوه|yes|y|✓)$/i.test((r['بطيء الحركة']||'').trim()),act:(r['الإجراء']||'').trim(),note:(r['ملاحظة']||'').trim()})).filter(x=>x.name);
+    ITEMS=(await tab('الأصناف').catch(()=>[])).map(r=>({name:(r['الصنف']||'').trim(),qty:num(r['الكمية']),v:num(r['قيمة التكلفة']),d:ymd(r['تاريخ الانتهاء']),slow:/^(نعم|ا?يوه|yes|y|✓)$/i.test((r['بطيء الحركة']||'').trim()),act:(r['الإجراء']||'').trim(),note:(r['ملاحظة']||'').trim(),last:(r['آخر بيع']||'').trim()})).filter(x=>x.name);ITEMS.forEach(x=>{x.done=/اترجع|رجع|ارتجع|اتعدم|اعدام|إعدام|اتباع|تم/.test(x.act)});
     M.forEach(r=>{r.other=E.filter(x=>x.k===r.k).reduce((a,x)=>a+x.v,0);r.gross=r.sales-r.cogs;r.net=r.gross-r.sal-r.other});
     AP=buildAP(await tab('الموردين').catch(()=>[]),await tab('حركة الموردين').catch(()=>[]));
     if(AP){const ck2=curK(),g={},pr={};AP.open.forEach(x=>{const late=x.due.slice(0,7)<ck2,k=(late?ck2:x.due.slice(0,7))+'|'+x.sup+(late?' (متأخر)':'');g[k]=(g[k]||0)+x.rem;if(x.prio)pr[k]=1});
       Object.entries(g).forEach(([k,v])=>{const [m,item]=k.split('|');O.push({k:m,item:(pr[k]?'🔴 ':'')+item,type:pr[k]?'موردين أولوية':'موردين',v,ap:1,prio:!!pr[k]})});
       if(M.length){const L=M[M.length-1];if(!L.sup)L.sup=AP.total}}
-    if(ITEMS.length&&M.length){const L=M[M.length-1];if(!L.exp)L.exp=ITEMS.filter(x=>x.d&&daysTo(x.d)<=90).reduce((a,x)=>a+x.v,0)}
+    if(ITEMS.length&&M.length){const L=M[M.length-1];if(!L.exp)L.exp=itemsInfo().risk}
     render();
   }catch(err){document.getElementById('asof').textContent='';document.getElementById('panel').innerHTML='<div class="msg">تعذر الاتصال بالبيانات. اتأكد من الإنترنت وجرّب تاني.</div>';console.error(err)}
 }
@@ -255,15 +256,27 @@ function renderAP(){
     <p class="sub">${S.lastPay?'آخر سداد: '+dname(S.lastPay)+' · ':''}${S.link?`<a href="${esc(S.link)}" target="_blank" rel="noopener">📎 كشف الحساب</a>`:''}${S.note?' · '+esc(S.note):''}</p></details>`).join('');
   return h}
 const itCls=d=>{const n=daysTo(d);return n<=30?'bad':n<=90?'warn':n<=180?'ok':''};
-function itemsInfo(){const exp=ITEMS.filter(x=>x.d&&itCls(x.d)).sort((a,b)=>a.d.localeCompare(b.d)),slow=ITEMS.filter(x=>x.slow).sort((a,b)=>b.v-a.v);
-  const risk=new Set([...exp.filter(x=>itCls(x.d)!=='ok'),...slow]);return {exp,slow,risk:[...risk].reduce((a,x)=>a+x.v,0)}}
-function itemsTile(){if(!ITEMS.length)return '';const I=itemsInfo(),c={bad:0,warn:0,ok:0};I.exp.forEach(x=>c[itCls(x.d)]++);
-  return `<button class="tile ${V.sec==='items'?'on':''}" onclick="go('items')"><div class="n">أصناف قربت تنتهي وبطيئة الحركة</div><div class="v num">${fmt(I.risk)}</div><div class="h">معرّضة للخطر · ${c.bad?'🔴 '+c.bad+' ':''}${c.warn?'🟡 '+c.warn+' ':''}${c.ok?'🟢 '+c.ok+' ':''}${I.slow.length?'· 🐢 '+I.slow.length:''}</div></button>`}
-function renderItems(){const I=itemsInfo();
-  const row=(x,cls,sub)=>`<div class="doc ${cls}"><div><b>${esc(x.name)}</b><div class="h">${sub}${x.act?' · الإجراء: '+esc(x.act):''}${x.note?' · '+esc(x.note):''}</div></div><div class="num">${fmt(x.v)}</div></div>`;
-  let h=`<h2>أصناف قربت تنتهي وبطيئة الحركة</h2><p class="sub">فلوس معرّضة للخطر: <b class="num">${fmt(I.risk)}</b> · 🔴 منتهي أو باقي شهر · 🟡 باقي ١–٣ شهور · 🟢 باقي ٣–٦ شهور</p>`;
-  h+=`<h3 class="dg">قربت تنتهي</h3>`+(I.exp.length?I.exp.map(x=>{const n=daysTo(x.d);return row(x,itCls(x.d),`الكمية ${x.qty||'—'} · ينتهي ${dname(x.d)} · ${n<0?'منتهي من '+(-n)+' يوم':'باقي '+n+' يوم'}`)}).join(''):'<p class="sub">مفيش أصناف هتنتهي خلال ٦ شهور 👍</p>');
-  h+=`<h3 class="dg">بطيئة الحركة 🐢</h3>`+(I.slow.length?I.slow.map(x=>row(x,'slow',`الكمية ${x.qty||'—'}${x.d?' · ينتهي '+dname(x.d):''}`)).join(''):'<p class="sub">مفيش أصناف بطيئة مسجلة.</p>');
+const itCat=x=>x.d?itCls(x.d):'nd';
+const IT_ORDER={bad:0,warn:1,ok:2,slow:3,nd:4,'':5};
+const IT_LBL={bad:'🔴 منتهي / خلال شهر',warn:'🟡 خلال ١–٣ شهور',ok:'🟢 خلال ٣–٦ شهور',slow:'🐢 بطيء الحركة',nd:'⚪ بدون تاريخ – يتراجع على الرف'};
+let ITF='all';
+function itemsInfo(){const open=ITEMS.filter(x=>!x.done),g={bad:[],warn:[],ok:[],slow:[],nd:[]};
+  open.forEach(x=>{const c=itCat(x);if(g[c])g[c].push(x);if(x.slow)g.slow.push(x)});
+  const risk=new Set([...g.bad,...g.warn,...g.slow]);const sum=a=>a.reduce((t,x)=>t+x.v,0);
+  return {g,open,done:ITEMS.filter(x=>x.done),risk:sum([...risk]),sum}}
+function invDays(){const L=M.length?M[M.length-1]:null;if(!L||!L.inv||!L.cogs)return 0;const d=L.cogs/daysCovered(L);return d?Math.round(L.inv/d):0}
+function itemsTile(){if(!ITEMS.length)return '';const I=itemsInfo(),g=I.g,dd=invDays();
+  return `<button class="tile ${V.sec==='items'?'on':''}" onclick="go('items')"><div class="n">صلاحية وحركة المخزون</div><div class="v num">${fmt(I.risk)}</div><div class="h">معرّض للخطر · ${g.bad.length?'🔴 '+g.bad.length+' ':''}${g.warn.length?'🟡 '+g.warn.length+' ':''}${g.slow.length?'🐢 '+g.slow.length+' ':''}${g.nd.length?'⚪ '+g.nd.length:''}${dd?' · المخزون يكفي '+dd+' يوم':''}</div></button>`}
+function renderItems(){const I=itemsInfo(),g=I.g,dd=invDays();
+  const sub=x=>{const n=x.d?daysTo(x.d):null;return `الكمية ${x.qty||'—'}${x.d?' · '+(n<0?'انتهى '+dname(x.d):'ينتهي '+dname(x.d)+' (باقي '+n+' يوم)'):''}${x.last?' · آخر بيع: '+(/^\d{4}-/.test(x.last)?dname(x.last):esc(x.last)):''}${x.slow&&itCat(x)!=='slow'?' · 🐢 بطيء':''}${x.act?' · الإجراء: '+esc(x.act):''}${x.note?' · '+esc(x.note):''}`};
+  const cls=x=>{const c=itCat(x);return c==='nd'?'slow':c||'slow'};
+  let h=`<h2>صلاحية وحركة المخزون</h2><p class="sub">فلوس معرّضة للخطر: <b class="num">${fmt(I.risk)}</b> (🔴 + 🟡 + 🐢)${dd?' · المخزون يكفي حوالي <b>'+dd+' يوم</b> من المبيعات (المعقول ٣٠–٤٥)':''} · اضغط على أي مربع يفلتر القايمة</p>`;
+  h+=`<div class="aging itf">${['bad','warn','ok','slow','nd'].map(k=>`<button class="ag ${k==='nd'?'':k==='slow'?'warn':k} ${ITF===k?'sel':''}" onclick="ITF=ITF==='${k}'?'all':'${k}';renderPanel()"><div class="an">${IT_LBL[k]}</div><div class="av num">${fmt(I.sum(g[k]))}</div><div class="an">${g[k].length} صنف</div></button>`).join('')}</div>`;
+  let list=ITF==='all'?[...g.bad,...g.warn,...g.ok,...g.slow.filter(x=>!['bad','warn','ok'].includes(itCat(x))),...g.nd.filter(x=>!x.slow)]:g[ITF];
+  list=[...new Set(list)];if(ITF!=='all')list.sort((a,b)=>ITF==='slow'||ITF==='nd'?b.v-a.v:a.d.localeCompare(b.d));
+  h+=`<h3 class="dg">${ITF==='all'?'كل الأصناف':IT_LBL[ITF]} <small>(${list.length})</small>${ITF!=='all'?` · <a href="#" onclick="ITF='all';renderPanel();return false">عرض الكل</a>`:''}</h3>`;
+  h+=list.length?list.map(x=>`<div class="doc ${cls(x)}"><div><b>${esc(x.name)}</b><div class="h">${sub(x)}</div></div><div class="num">${fmt(x.v)}</div></div>`).join(''):'<p class="sub">مفيش أصناف هنا 👍</p>';
+  if(I.done.length)h+=`<p class="sub">✅ ${I.done.length} صنف اتقفل (اترجع / اتعدم / اتباع) ومش محسوب في الخطر.</p>`;
   return h}
 function payInfo(){const T={kn:0,ln:0,ca:0,tot:0,cost:0,ct:0,n:0};DAY.forEach(x=>{T.kn+=x.kn;T.ln+=x.ln;T.ca+=x.ca;T.tot+=x.tot;T.n+=x.n;if(x.cost){T.cost+=x.cost;T.ct+=x.tot}});const w=DAY.filter(x=>x.tot);T.from=w.length?w[w.length-1].d:'';T.to=w.length?w[0].d:'';return T}
 function payTile(){if(!DAY.length)return '';const T=payInfo(),p=v=>T.tot?Math.round(v/T.tot*100)+'%':'—';
