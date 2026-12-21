@@ -115,6 +115,7 @@ button:focus-visible{outline:3px solid var(--green);outline-offset:2px}
 .more{font:inherit;width:100%;margin-top:6px;padding:9px;border-radius:10px;border:1px dashed var(--line);background:transparent;color:var(--green);cursor:pointer;font-weight:600}
 .brandtag{display:flex;justify-content:flex-start;align-items:center;gap:6px;margin:4px 0 0;font-size:.82rem;font-weight:700;letter-spacing:.2px;color:#0E2148}
 .brandtag img{width:56px;height:auto}
+.bm{color:#0E2148}.bf{color:#0B8A8F}
 #splash{position:fixed;inset:0;z-index:999;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.5vh;transition:opacity .6s ease;cursor:pointer;overflow:hidden}
 #splash img{opacity:0}
 #splash .sp-e{width:min(94vw,84vh*.896);max-height:84vh;object-fit:contain}
@@ -139,7 +140,7 @@ function go(){if(started)return;started=1;sp.classList.add('go');setTimeout(func
 if(e.complete)go();else{e.onload=go;e.onerror=spHide}setTimeout(go,1500);})();
 </script>
 <div class="wrap">
-  <header class="hd"><div><h1 id="title">صيدلية برايم</h1><p class="brandtag"><img src="eagle-128.png" alt=""><bdi dir="ltr">Mazeed Finance</bdi></p><p id="asof">جارٍ تحميل البيانات...</p></div><button id="out" class="outb" onclick="logout()" style="display:none">خروج</button></header>
+  <header class="hd"><div><h1 id="title">صيدلية برايم</h1><p class="brandtag"><img src="eagle-128.png" alt=""><bdi dir="ltr"><span class="bm">Mazeed</span> <span class="bf">Finance</span></bdi></p><p id="asof">جارٍ تحميل البيانات...</p></div><button id="out" class="outb" onclick="logout()" style="display:none">خروج</button></header>
   <nav id="tabs" class="tabs" role="tablist"></nav>
   <section id="status"></section>
   <section class="tiles" id="tiles"></section>
@@ -179,7 +180,7 @@ function loginView(msg){window.spReady&&spReady();['tabs','status','tiles'].forE
   document.getElementById('panel').innerHTML=`<div class="login"><h2>الدخول للوحة</h2><p class="sub">هذه اللوحة خاصة. أدخل كلمة المرور لعرض البيانات.</p>
   <form onsubmit="event.preventDefault();tryLogin()"><label class="lbl">كلمة المرور<span class="pwrap"><input type="password" id="pw" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" dir="ltr" required><button type="button" class="eye" aria-label="إظهار كلمة المرور" onclick="togglePw(this)"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/></svg></button></span></label>
   <label class="chk"><input type="checkbox" id="rem"> تذكّرني على هذا الجهاز</label>
-  ${msg?`<p class="warnmsg">${msg}</p>`:''}<button class="btn" type="submit" id="go">دخول</button></form><p class="forgot">نسيت كلمة المرور؟ تواصل مع <bdi dir="ltr">Mazeed Finance</bdi></p><p class="lfoot"><img src="eagle-128.png" alt=""><bdi dir="ltr">Mazeed Finance · Growing Together</bdi></p></div>`;
+  ${msg?`<p class="warnmsg">${msg}</p>`:''}<button class="btn" type="submit" id="go">دخول</button></form><p class="forgot">نسيت كلمة المرور؟ تواصل مع <bdi dir="ltr">Mazeed Finance</bdi></p><p class="lfoot"><img src="eagle-128.png" alt=""><bdi dir="ltr"><span class="bm">Mazeed</span> <span class="bf">Finance</span> · Growing Together</bdi></p></div>`;
   setTimeout(()=>{const i=document.getElementById('pw');i&&i.focus()},50)}
 async function tryLogin(){const k=document.getElementById('pw').value.trim();const b=document.getElementById('go');b.disabled=true;b.textContent='جارٍ التحقق...';sset(k,document.getElementById('rem').checked);await load(true)}
 function logout(){sclear();RAW={};loginView()}
