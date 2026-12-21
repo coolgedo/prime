@@ -286,7 +286,7 @@ function renderStatus(last){
   const line=gap<0?`يلزم توفير مبيعات نقدية أو تمويل بقيمة <span class="num">${fmt(-gap)}</span> قبل نهاية ${mname(nk)}`:`يتبقى بعد السداد <span class="num">${fmt(gap)}</span>`;
   const oRank=o=>o.ap?(o.prio?1:2):0;out.sort((a,b)=>oRank(a)-oRank(b));list.sort((a,b)=>oRank(a)-oRank(b));const byType={};out.forEach(o=>byType[o.type]=(byType[o.type]||0)+o.v);
   el.innerHTML=`<div class="status ${cls}"><h2>التزامات ${mname(nk)}</h2><div class="big">${head}</div><div>${line}</div>
-   <div class="rows"><div>رصيد البنك حتى ${dname(asOf('bank',last))}</div><div class="num">${fmt(last.bank)}</div>
+   <div class="rows">${last.bank?`<div>رصيد البنك حتى ${dname(asOf('bank',last))}</div><div class="num">${fmt(last.bank)}</div>`:(()=>{const lb=[...M].reverse().find(r=>r.bank);return `<div>رصيد البنك: ⏳ بانتظار كشف البنك${lb?`<br><small style="color:var(--muted)">آخر رصيد مسجل ${fmt(lb.bank)} في ${dname(asOf('bank',lb))} — غير محسوب لأنه قديم</small>`:''}</div><div class="num" style="color:var(--muted)">غير محسوب</div>`})()}
    ${CI.kl?`<div>كي نت ولينك تحت التحصيل حتى ${dname(CI.to)}</div><div class="num">+ ${fmt(CI.kl)}</div>`:''}${CI.ca?`<div>النقد في الصيدلية حتى ${dname(CI.to)}</div><div class="num">+ ${fmt(CI.ca)}</div>`:''}
    ${tIn?`<div>تحصيل متوقع</div><div class="num">+ ${fmt(tIn)}</div>`:''}
    <div class="sep"></div>${Object.entries(byType).map(([t,v])=>`<div>${esc(t)}</div><div class="num">− ${fmt(v)}</div>`).join('')}
@@ -475,8 +475,8 @@ function renderPanel(){
   const yr=M.filter(r=>r.k.startsWith(V.y));
   let h=`<h2>${s.name}</h2><p class="sub">آخر ١٢ شهرًا · اضغط على السنة ثم الشهر للتفاصيل</p><div class="chart"><canvas id="cv"></canvas></div><p class="sub" id="cvnote" style="margin:4px 0 0;font-size:.8rem"></p>`;
   h+=`<div class="chips">${years.map(y=>`<button class="chip ${y===V.y?'on':''}" onclick="pickY(${y})">${y}</button>`).join('')}</div>`;
-  const yTot=s.type==='flow'?yr.reduce((a,r)=>a+s.val(r),0):s.val(yr[yr.length-1]);
-  h+=`<p class="sub">${s.type==='flow'?'إجمالي '+V.y:'الرصيد في آخر شهر مسجل في '+V.y}: <b class="num">${fmt(yTot)}</b></p>`;
+  const lastBal=s.type==='bal'?[...yr].reverse().find(r=>s.val(r)):null;const yTot=s.type==='flow'?yr.reduce((a,r)=>a+s.val(r),0):lastBal?s.val(lastBal):0;
+  h+=`<p class="sub">${s.type==='flow'?'إجمالي '+V.y+': <b class="num">'+fmt(yTot)+'</b>':lastBal?'آخر رصيد مسجل في '+V.y+' ('+dname(asOf(id,lastBal))+'): <b class="num">'+fmt(yTot)+'</b>':'📭 '+NODATA}</p>`;
   h+=`<div class="grid">${MONTHS.map((mn,i)=>{const k=V.y+'-'+String(i+1).padStart(2,'0'),r=row(k);
      return r?`<button class="cell ${k===V.k?'on':''}" onclick="pickK('${k}')"><div class="l">${mn}</div><div class="v num">${s.type==='bal'&&!s.val(r)?'<span style="color:var(--muted);font-size:.8rem">لا توجد لقطة</span>':fmt(s.val(r))}</div></button>`:`<div class="cell empty"><div class="l">${mn}</div><div class="v">—</div></div>`}).join('')}</div>`;
   h+=`<div class="detail">${detail(id,row(V.k))}</div>`;
@@ -492,7 +492,7 @@ function detail(id,r){
   const base=[[s.name,fmt(s.val(r))]];
   const SP=(id==='sales'||id==='pl')?samePeriod(r,id==='pl'?'sales':id):null;
   if(SP&&id==='sales'){base.push(['مقارنة بنفس الفترة ('+SP.lbl+')',`${fmt(SP.ps)} ${change(SP.cs,SP.ps,true)}`]);if(p)base.push([MONTHS[+p.k.slice(5)-1]+' كامل',fmt(s.val(p))]);base.push(['المتوقع لآخر الشهر بنفس المعدل',fmt(r.sales/SP.d*SP.dim)])}
-  else if(SP&&id==='pl'){base.push(['مجمل الربح مقارنة بنفس الفترة ('+SP.lbl+')',`${fmt(SP.cg)} مقابل ${fmt(SP.pg)} ${change(SP.cg,SP.pg,true)}`]);if(p)base.push(['صافي ربح '+MONTHS[+p.k.slice(5)-1]+' كامل',fmt(s.val(p))])}
+  else if(SP&&id==='pl'){base.push(['مجمل الربح مقارنة بنفس الفترة ('+SP.lbl+')',`${fmt(SP.cg)} مقابل ${fmt(SP.pg)} ${change(SP.cg,SP.pg,true)}`]);if(p)base.push(['صافي ربح '+MONTHS[+p.k.slice(5)-1]+' كامل',fmt(s.val(p))]);base.push(['مجمل الربح المتوقع لآخر الشهر بنفس المعدل',fmt(SP.cg/SP.d*SP.dim)])}
   else if(p&&(s.type!=='bal'||s.val(p)))base.push(['مقارنة بالشهر السابق',`${fmt(s.val(p))} ${change(s.val(r),s.val(p),s.goodUp)}`]);
   if(ly)base.push(['نفس الشهر العام الماضي',`${fmt(s.val(ly))} ${change(s.val(r),s.val(ly),s.goodUp)}`]);
   if(id==='bank'&&p)base.push(['صافي الحركة خلال الشهر',fmt(r.bank-p.bank)]);
@@ -503,7 +503,7 @@ function detail(id,r){
     if(r.sup)base.push(['رصيد الموردين حتى '+dname(asOf('sup',r)),fmt(r.sup)])}
   if(id==='other'){const by={};E.filter(x=>x.k===r.k).forEach(x=>by[x.cat]=(by[x.cat]||0)+x.v);const mx=Math.max(...Object.values(by),1);
     return h+kv(base)+`<h3 style="font-size:.95rem;margin:14px 0 6px">حسب البند</h3>`+Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([c,v])=>`<div style="margin-bottom:8px"><div style="display:flex;justify-content:space-between"><span>${esc(c)}</span><b class="num">${fmt(v)}</b></div><div class="bar" style="width:${v/mx*100}%"></div></div>`).join('')}
-  if(id==='pl'){const sl=r.sales||1;return h+kv([['المبيعات',fmt(r.sales)],['تكلفة المبيعات','− '+fmt(r.cogs)],['مجمل الربح',`${fmt(r.gross)} (${pct(r.gross/sl)})`,'tot'],['الرواتب',hasData('sal')?'− '+fmt(r.sal):'<span style="color:var(--muted)">لم تُسجَّل بعد</span>'],['المصروفات الأخرى',hasData('other')?'− '+fmt(r.other):'<span style="color:var(--muted)">لم تُسجَّل بعد</span>'],['صافي الربح',`<span class="${r.net>=0?'up':'down'}">${fmt(r.net)} (${pct(r.net/sl)})</span>`,'tot']])+(SP?`<p class="sub" style="margin-top:10px">مجمل الربح مقارنة بنفس الفترة (${SP.lbl}): <span class="num">${fmt(SP.pg)}</span> ${change(SP.cg,SP.pg,true)}${p?` · صافي ربح ${MONTHS[+p.k.slice(5)-1]} كامل: <span class="num">${fmt(p.net)}</span>`:''}</p>`:p?`<p class="sub" style="margin-top:10px">صافي ربح الشهر السابق: <span class="num">${fmt(p.net)}</span> ${change(r.net,p.net,true)}</p>`:'')}
+  if(id==='pl'){const sl=r.sales||1;return h+kv([['المبيعات',fmt(r.sales)],['تكلفة المبيعات','− '+fmt(r.cogs)],['مجمل الربح',`${fmt(r.gross)} (${pct(r.gross/sl)})`,'tot'],['الرواتب',hasData('sal')?'− '+fmt(r.sal):'<span style="color:var(--muted)">لم تُسجَّل بعد</span>'],['المصروفات الأخرى',hasData('other')?'− '+fmt(r.other):'<span style="color:var(--muted)">لم تُسجَّل بعد</span>'],['صافي الربح',`<span class="${r.net>=0?'up':'down'}">${fmt(r.net)} (${pct(r.net/sl)})</span>`,'tot']])+(SP?`<p class="sub" style="margin-top:10px">مجمل الربح مقارنة بنفس الفترة (${SP.lbl}): <span class="num">${fmt(SP.pg)}</span> ${change(SP.cg,SP.pg,true)} · مجمل الربح المتوقع لآخر الشهر بنفس المعدل: <span class="num">${fmt(SP.cg/SP.d*SP.dim)}</span>${p?` · صافي ربح ${MONTHS[+p.k.slice(5)-1]} كامل: <span class="num">${fmt(p.net)}</span>`:''}</p>`:p?`<p class="sub" style="margin-top:10px">صافي ربح الشهر السابق: <span class="num">${fmt(p.net)}</span> ${change(r.net,p.net,true)}</p>`:'')}
   return h+kv(base);
 }
 
