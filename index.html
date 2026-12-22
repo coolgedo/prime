@@ -150,7 +150,7 @@ if(e.complete)go();else{e.onload=go;e.onerror=spHide}setTimeout(go,1500);})();
 </div>
 <script>
 const DEFAULT_API='https://script.google.com/macros/s/AKfycbzcrc94GEfyyBwhwcWC5Q2smUVMb-emuA5KJjACzzYDG9UFdqn11G0GDXrpZ3OHkpYDuA/exec';
-const API=new URLSearchParams(location.search).get('api')||DEFAULT_API;
+const API=DEFAULT_API;
 const KEYSTORE='prime-key';
 const MONTHS=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 let S={},D={},M=[],E=[],O=[],CUR='',chart=null,V={tab:'home',sec:'sales',y:null,k:null};
