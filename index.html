@@ -213,6 +213,7 @@ async function load(fromLogin){
     const res=await api({action:'read',token:ses.t});
     if(!res.ok){sclear();loginView(res.error==='auth'?'انتهت الجلسة. سجّل الدخول مرة أخرى.':'أعاد الخادم رسالة غير متوقعة ('+esc(res.error||'?')+').');return}
     document.body.classList.remove('auth');
+    if(res.exp&&res.exp>ses.e)try{const st=localStorage.getItem(KEYSTORE)?localStorage:sessionStorage;st.setItem(KEYSTORE,JSON.stringify({t:ses.t,e:res.exp}))}catch(e){}
     RAW=res.data||{};document.getElementById('out').style.display='';
     const [s,m,e,o,dt]=await Promise.all([...['الإعدادات','الشهري','المصروفات','الالتزامات'].map(tab),tab('تواريخ التحديث').catch(()=>[])]);
     dt.forEach(r=>D[(r['القسم']||'').trim()]=ymd(r['محدث حتى']));
