@@ -227,6 +227,15 @@ async function load(fromLogin){
      for(let i=0;i<=RN;i++){if(RS&&!O.some(o=>o.k===k&&/رواتب/.test(o.type)))O.push({k,item:'رواتب '+mname(k),type:'رواتب',v:RS,rec:1});
        if(RR&&i>0&&!O.some(o=>o.k===k&&/إيجار|ايجار/.test(o.type+' '+o.item)))O.push({k,item:'إيجار '+mname(k)+' (أول الشهر)',type:'إيجار',v:RR,rec:1});
        let y=+k.slice(0,4),m=+k.slice(5)+1;if(m>12){m=1;y++}k=y+'-'+String(m).padStart(2,'0')}}
+    {const nd=v=>/^\d{4}-\d{2}-\d{2}/.test(String(v||'').trim())?0:num(v),RN=Math.min(24,Math.max(1,nd(S['عدد شهور الالتزامات'])||3));
+     const inst=nd(S['التأمينات الاجتماعية الشهرية']),a0=nd(S['متأخرات التأمينات']),asof=ymd(S['تاريخ متأخرات التأمينات'])||'';
+     const pays=(await tab('مدفوعات التأمينات').catch(()=>[])).map(r=>({d:ymd(r['التاريخ']),v:num(r['المبلغ']),note:String(r['ملاحظة']||'').trim()})).filter(x=>x.d&&x.v);
+     if(inst||a0){const am=asof.slice(0,7),nk=k=>{let y=+k.slice(0,4),m=+k.slice(5)+1;if(m>12){m=1;y++}return y+'-'+String(m).padStart(2,'0')};
+       let extra=0,curRem=0;const pm=k=>pays.filter(x=>x.d.slice(0,7)===k).reduce((a,x)=>a+x.v,0);
+       pays.filter(x=>x.d.slice(0,7)<=am).forEach(x=>extra+=x.v);
+       for(let k=am?nk(am):ck;k<=ck;k=nk(k)){const p=pm(k);if(k<ck)extra+=p-inst;else{if(p>=inst)extra+=p-inst;else curRem=inst-p}}
+       INS={inst,a0,asof,pays,rem:Math.max(0,a0-extra),paidExtra:extra};
+       let k=ck;for(let i=0;i<=RN;i++){if(inst&&(!am||k>am)){const v=k===ck?curRem:inst;if(v>0.0005&&!O.some(o=>o.k===k&&/تأمين/.test(o.type)))O.push({k,item:'قسط التأمينات الاجتماعية '+mname(k)+' (آخر الشهر)',type:'تأمينات اجتماعية',v,rec:1})}k=nk(k)}}}
     DAY=(await tab('المبيعات اليومية').catch(()=>[])).map(r=>{const o={d:ymd(r['التاريخ']),kn:num(r['كي نت']),ln:num(r['Link']),ca:num(r['كاش']),cost:num(r['التكلفة']),n:num(r['عدد الفواتير']),disc:num(r['الخصومات']),note:(r['ملاحظة']||'').trim()};o.tot=o.kn+o.ln+o.ca;return o}).filter(x=>x.d).sort((a,b)=>b.d.localeCompare(a.d));
     DEP=(await tab('الإيداعات').catch(()=>[])).map(r=>({d:ymd(r['التاريخ']),t:(r['النوع']||'').trim(),v:num(r['المبلغ']),fee:num(r['عمولة البنك']),note:(r['ملاحظة']||'').trim()})).filter(x=>x.d&&(x.v||x.fee));
     SALEI=parseSaleI(await tab('مبيعات الأصناف').catch(()=>[]));
@@ -310,6 +319,7 @@ function alerts(){const A=[];
     if(b.length)A.push({lvl:'bad',tab:'stock',sec:'docs',t:`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg> مستندات منتهية أو خلال شهر: ${b.length}`,h:b.slice(0,3).map(x=>'<bdi>'+esc(x.name||x.type)+'</bdi>'+' ('+dname(x.d)+')').join(' · ')});
     if(w.length)A.push({lvl:'warn',tab:'stock',sec:'docs',t:`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg> مستندات تنتهي خلال ٣ أشهر: ${w.length}`,h:w.slice(0,3).map(x=>esc(x.name||x.type)).join(' · ')})}
   {const dd=invDays();if(dd>45||(dd&&dd<30))A.push({lvl:'warn',tab:'stock',sec:'items',t:`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8 12 3 3 8l9 5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg> المخزون يكفي ${dd} يوم`,h:dd>45?'أعلى من المعدل المقبول ٣٠–٤٥ يومًا؛ سيولة مجمّدة في المخزون':'أقل من المعدل المقبول ٣٠–٤٥ يومًا؛ راجع الطلبيات'})}
+  if(INS&&INS.rem>0.0005)A.push({lvl:'warn',tab:'money',sec:'obl',t:`متأخرات التأمينات الاجتماعية: ${fmt(INS.rem)}`,h:'غير محسوبة في التزامات الشهر · تُسدَّد حسب المتوفر'});
   {const od=DIFF.filter(x=>x.open&&daysTo(x.d)<-3);if(od.length)A.push({lvl:'warn',tab:'sales',sec:'diff',t:`فروقات مبيعات مفتوحة منذ أكثر من 3 أيام: ${od.length}`,h:od.map(x=>dname(x.d)+' '+f3c(x.v)).join(' · ')})}
   if(ITEMS.length){const g=itemsInfo().g,v=g.bad.reduce((a,x)=>a+x.v,0);if(g.bad.length)A.push({lvl:'bad',tab:'stock',sec:'items',t:`<svg class="ico red" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 20.5a5 5 0 0 1-7-7l10-10a5 5 0 0 1 7 7z"/><path d="M8.5 8.5l7 7"/></svg> أصناف منتهية أو خلال شهر: ${g.bad.length}`,h:'تجب مراجعتها على الرفوف وإرجاعها إلى المورد',v})}
   if(DAY.length){const C=collInfo(),late=C.open.filter(x=>daysTo(x.d)<-2);if(late.length)A.push({lvl:'warn',tab:'money',sec:'coll',t:`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h20v12H2z"/><path d="M2 10h20"/><path d="M6 15h4"/></svg> كي نت ولينك مضى عليها أكثر من يومين: ${late.length} يوم`,h:'لم تظهر في البنك بعد — يلزم كشف حساب البنك',v:late.reduce((a,x)=>a+x.v,0)})}
@@ -360,8 +370,9 @@ function renderStatus(last){
 }
 
 const DOCTYPES=['ترخيص الصيدلية','ترخيص دكتور','مزاولة مهنة','اعتماد توقيع','إقامة'];
-const OBC=[['sal','الرواتب'],['rent','الإيجار'],['supP','موردين أولوية'],['sup','موردين آخرين'],['doc','تجديد الإقامات والتراخيص'],['oth','أخرى']];
-const oCat=o=>o.ap?(o.prio?'supP':'sup'):o.doc||/إقام|اقام|ترخيص|تراخيص/.test(o.type)?'doc':/رواتب/.test(o.type)?'sal':/إيجار|ايجار/.test(o.type+' '+o.item)?'rent':'oth';
+const OBC=[['sal','الرواتب'],['rent','الإيجار'],['ins','التأمينات الاجتماعية'],['supP','موردين أولوية'],['sup','موردين آخرين'],['doc','تجديد الإقامات والتراخيص'],['oth','أخرى']];
+const oCat=o=>o.ap?(o.prio?'supP':'sup'):o.doc||/إقام|اقام|ترخيص|تراخيص/.test(o.type)?'doc':/تأمين/.test(o.type)?'ins':/رواتب/.test(o.type)?'sal':/إيجار|ايجار/.test(o.type+' '+o.item)?'rent':'oth';
+let INS=null;
 function futO(){const ck=curK();return O.filter(o=>o.k>ck&&o.type!=='تحصيل متوقع')}
 function extraTiles(){
   const f=futO(),tot=f.reduce((a,o)=>a+o.v,0),ms=[...new Set(f.map(o=>o.k))].sort();
@@ -529,16 +540,19 @@ function calc(){
    <p class="sub">${CM==='cost'?`يعني سعر البيع = التكلفة × ${f3(P/C)}`:`يعني التكلفة = ${pct(C/P)} من سعر البيع`} · صافي ربحكم من سعر البيع ${pct(pro/P)}</p>`}
 function renderObl(){
   const ck=curK(),all=O.filter(o=>o.k>=ck&&o.type!=='تحصيل متوقع'),ms=[...new Set(all.map(o=>o.k))].sort();
-  let h=`<h2>الالتزامات</h2><p class="sub">من ${mname(ck)} إلى ${ms.length?mname(ms[ms.length-1]):mname(ck)} · الرواتب والإيجار يتكرران تلقائيًا من الإعدادات (الإيجار أول كل شهر) · اضغط على أي بند لعرض تفاصيله</p>`;
+  let h=`<h2>الالتزامات</h2><p class="sub">من ${mname(ck)} إلى ${ms.length?mname(ms[ms.length-1]):mname(ck)} · الرواتب والإيجار والتأمينات تتكرر تلقائيًا من الإعدادات (الإيجار أول كل شهر) · اضغط على أي بند لعرض تفاصيله</p>`;
   if(!all.length)return h+'<p>لا توجد التزامات مسجلة.</p>';
   const tot=all.reduce((a,o)=>a+o.v,0);
   h+=`<div class="aging">${OBC.map(([c,n])=>{const L=all.filter(o=>oCat(o)===c);if(!L.length)return '';const t=L.reduce((a,o)=>a+o.v,0),tc=L.filter(o=>o.k===ck).reduce((a,o)=>a+o.v,0);return `<button class="ag ${c==='supP'?'bad':''} ${OBF===c?'sel':''}" onclick="OBF=OBF==='${c}'?'all':'${c}';renderPanel()"><div class="an">${n}</div><div class="av num">${fmt(t)}</div><div class="an">${mname(ck).split(' ')[0]}: ${fmt(tc)}</div></button>`}).join('')}<div class="ag tot"><div class="an">الإجمالي</div><div class="av num">${fmt(tot)}</div></div></div>`;
+  if(INS&&INS.a0)h+=insBox();
   h+=`<div class="chart"><canvas id="cv"></canvas></div>`;
   const F=OBF==='all'?all:all.filter(o=>oCat(o)===OBF);
   if(OBF!=='all')h+=`<h3 class="dg">${OBC.find(x=>x[0]===OBF)[1]} · <a href="#" onclick="OBF='all';renderPanel();return false">عرض الكل</a></h3>`;
   return h+[...new Set(F.map(o=>o.k))].sort().map((k,mi)=>{const l=F.filter(o=>o.k===k).sort((a,b)=>OBC.findIndex(x=>x[0]===oCat(a))-OBC.findIndex(x=>x[0]===oCat(b))),t=l.reduce((a,o)=>a+o.v,0);
     return `<details class="mo" ${mi<2?'open':''}><summary><span>${mname(k)}${k===ck?' <small>(الشهر الحالي)</small>':''} <small>(${l.length} بند)</small></span><b class="num">${fmt(t)}</b></summary><div class="rows">${l.map((o,i)=>`<div>${i+1}. ${o.pm?'<i class="sd r"></i>':''}<bdi>${esc(o.item)}</bdi> <small>(${OBC.find(x=>x[0]===oCat(o))[1]}${o.rec?' · متكرر':''})</small></div><div class="num">${fmt(o.v)}</div>`).join('')}<div class="tot">الإجمالي</div><div class="num tot">${fmt(t)}</div></div></details>`}).join('')}
 let OBF='all';
+function insBox(){const I=INS,paid=I.a0-I.rem;
+  return `<div class="doc ${I.rem>0.0005?'warn':'ok'}" style="margin:6px 0 14px"><div><b>متأخرات التأمينات الاجتماعية</b><div class="h">المتأخر حتى ${dname(I.asof)}: ${f3c(I.a0)} · المسدَّد منه: ${f3c(Math.max(0,paid))} · غير محسوبة ضمن التزامات الشهر، وتُسدَّد حسب المتوفر · أي مبلغ يُدفع فوق القسط الشهري يُخصم منها تلقائيًا${I.pays.length?' · آخر دفعة '+dname(I.pays.map(x=>x.d).sort().pop()):''}</div></div><div class="num">${I.rem>0.0005?f3c(I.rem):'مسدَّدة بالكامل'}</div></div>`}
 function renderDocs(){
   let h=`<h2>المستندات والإقامات</h2><p class="sub"><i class="sd r"></i> منتهٍ أو متبقٍ شهر أو أقل · <i class="sd y"></i> متبقٍ أقل من ٣ أشهر · <i class="sd g"></i> أكثر من ٣ أشهر</p>`;
   const groups=[...new Set([...DOCTYPES,...DOCS.map(x=>x.type)])].filter(t=>DOCS.some(x=>x.type===t));
