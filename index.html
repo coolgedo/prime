@@ -246,6 +246,13 @@ async function load(fromLogin){
     ITEMS=(await tab('الأصناف').catch(()=>[])).map(r=>({name:(r['الصنف']||'').trim(),qty:num(r['الكمية']),v:num(r['قيمة التكلفة']),d:ymd(r['تاريخ الانتهاء']),slow:/^(نعم|ا?يوه|yes|y|✓)$/i.test((r['بطيء الحركة']||'').trim()),act:(r['الإجراء']||'').trim(),note:(r['ملاحظة']||'').trim(),last:(r['آخر بيع']||'').trim()})).filter(x=>x.name);ITEMS.forEach(x=>{x.done=/اترجع|رجع|ارتجع|اتعدم|اعدام|إعدام|اتباع|تم/.test(x.act)});
     M.forEach(r=>{r.other=E.filter(x=>x.k===r.k).reduce((a,x)=>a+x.v,0);r.e={rent:0,elec:0,petty:0,resid:0,lic:0,other:0};E.filter(x=>x.k===r.k).forEach(x=>r.e[ecat(x.cat)]+=x.v);r.gross=r.sales-r.cogs;r.net=r.gross-r.sal-r.other});
     const _mv=await tab('حركة الموردين').catch(()=>[]);PUR=_mv.map(r=>({d:ymd(r['التاريخ']),s:String(r['المورد']||'').trim(),t:String(r['النوع']||'').trim(),doc:String(r['رقم المستند']||''),v:num(r['المبلغ'])})).filter(x=>x.d&&x.v&&(x.t==='فاتورة'||x.t==='مرتجع')&&!/رصيد/.test(x.doc)).map(x=>({...x,k:x.d.slice(0,7),v:x.t==='مرتجع'?-x.v:x.v})).filter(x=>x.d>=(ymd(S['بداية المشتريات'])||'2027-01-01'));AP=buildAP(await tab('الموردين').catch(()=>[]),_mv);if(AP)AP.to=D['الموردين']||_mv.map(r=>ymd(r['التاريخ'])).filter(Boolean).sort().pop()||'';
+    INVC=(await tab('جرد المخزون').catch(()=>[])).map(r=>({d:ymd(r['التاريخ']),v:num(r['القيمة بالتكلفة']),note:String(r['ملاحظة']||'').trim()})).filter(x=>x.d&&isNum(x.v)).sort((a,b)=>a.d.localeCompare(b.d));
+    if(INVC.length&&INVC[INVC.length-1].d>='2026-12-31'){const A=INVC.filter(x=>x.d>='2026-12-31'),lastS=DAY.length?DAY[0].d:'',lastP=PUR.length?PUR.map(x=>x.d).sort().pop():'';
+      const calcAt=(E,a)=>a.v+PUR.filter(x=>x.d>a.d&&x.d<=E).reduce((t,x)=>t+x.v,0)-DAY.filter(x=>x.d>a.d&&x.d<=E).reduce((t,x)=>t+x.cost,0);
+      A.forEach((c,n)=>{if(n){c.calc=calcAt(c.d,A[n-1]);c.diff=c.v-c.calc}});
+      const to=[lastS,lastP,A[A.length-1].d].sort().pop();INVP={to,act:A[A.length-1]};
+      M.forEach(r=>{if(r.k<'2027-01')return;const E=r===M[M.length-1]?to:eom(r.k),a=A.filter(x=>x.d<=E).pop();if(!a)return;r.inv=Math.round(calcAt(E,a)*1000)/1000;r.invA=A.filter(x=>x.d.startsWith(r.k)).pop()||null});
+      if(M.length&&M[M.length-1].k>='2027-01')D['المخزون']=to}
     if(AP){const ck2=curK(),g={},pr={};AP.open.forEach(x=>{const late=x.due.slice(0,7)<ck2,k=(late?ck2:x.due.slice(0,7))+'|'+x.sup+(late?' (متأخر)':'');g[k]=(g[k]||0)+x.rem;if(x.prio)pr[k]=1});
       Object.entries(g).forEach(([k,v])=>{const [m,item]=k.split('|');O.push({k:m,item,pm:pr[k],type:pr[k]?'موردين أولوية':'موردين',v,ap:1,prio:!!pr[k]})});
       if(M.length){const L=M[M.length-1];if(!L.sup)L.sup=AP.total}}
@@ -499,7 +506,7 @@ function renderAna(){const ms=SALEI.ms,m=ANA.m,T=anaSum(m);
   h+=`<h3 class="dg">الأقسام: المبيعات (الفاتح) والربح (الغامق)</h3>`+cs.map(([c,v])=>`<div class="cbar"><div>${esc(c)}</div><div class="tr"><i style="width:${(v.a/mx*100).toFixed(1)}%"></i><b style="width:${(v.p/mx*100).toFixed(1)}%"></b></div><div class="num">${fmt(v.a)} · ${pct(v.a?v.p/v.a:0)}</div></div>`).join('');
   return h}
 function payInfo(){const T={kn:0,ln:0,ca:0,tot:0,cost:0,ct:0,n:0};DAY.forEach(x=>{T.kn+=x.kn;T.ln+=x.ln;T.ca+=x.ca;T.tot+=x.tot;T.n+=x.n;if(x.cost){T.cost+=x.cost;T.ct+=x.tot}});const w=DAY.filter(x=>x.tot);T.from=w.length?w[w.length-1].d:'';T.to=w.length?w[0].d:'';return T}
-let DIFF=[],PUR=[];
+let DIFF=[],PUR=[],INVC=[],INVP=null;
 function purInfo(k){const L=PUR.filter(x=>x.k===k),r=M.find(m=>m.k===k),tot=L.reduce((a,x)=>a+x.v,0),by={};L.forEach(x=>by[x.s]=(by[x.s]||0)+x.v);
   return {k,tot,n:L.filter(x=>x.v>0).length,cogs:r?r.cogs:0,ratio:r&&r.cogs?tot/r.cogs:null,top:Object.entries(by).sort((a,b)=>b[1]-a[1]),last:L.map(x=>x.d).sort().pop()}}
 function purTile(){if(!PUR.length)return '';const k=PUR.map(x=>x.k).sort().pop(),P=purInfo(k);
@@ -628,6 +635,8 @@ function detail(id,r){
   if(ly)base.push(['نفس الشهر العام الماضي',`${fmt(s.val(ly))} ${change(s.val(r),s.val(ly),s.goodUp)}`]);
   if(id==='bank'&&p&&isNum(p.bank))base.push(['صافي الحركة خلال الشهر',fmt(r.bank-p.bank)]);
   if(id==='sales')base.push(['متوسط المبيعات اليومي',fmt(r.sales/daysCovered(r))]);
+  if(id==='inv'&&r.k>='2027-01'&&INVP){base.unshift(['طريقة الحساب','آخر جرد فعلي + المشتريات − تكلفة المبيعات']);const a=INVP.act;base.push(['آخر جرد فعلي',`${fmt(a.v)} حتى ${dname(a.d)}`]);
+    const c=r.invA;if(c&&isNum(c.calc))base.push(['المحسوب قبل الجرد',fmt(c.calc)],['الفرق (الفعلي − المحسوب)',`<b style="color:${Math.abs(c.diff)<1?'var(--ok)':'var(--bad)'}">${fmt(c.diff)}</b>`])}
   if(id==='inv'){const daily=r.cogs/daysCovered(r);if(daily)base.push(['المخزون يكفي تقريبًا',Math.round(r.inv/daily)+' يوم']);
     if(ITEMS.length&&r===M[M.length-1]){const rk=itemsInfo().risk;base.push(['المخزون المعرّض للخطر',`${fmt(rk)} (${pct(rk/r.inv)})`])}
     else if(yes('إظهار أصناف قربت تنتهي')&&r.exp)base.push(['المخزون المعرّض للخطر',`${fmt(r.exp)} (${pct(r.exp/r.inv)})`]);
