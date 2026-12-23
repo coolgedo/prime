@@ -133,6 +133,7 @@ body.auth #panel{background:none;border:0;box-shadow:none;padding:0}
 #splash.go .sp-e{animation:spFly 2.4s cubic-bezier(.5,0,.2,1) forwards}
 #splash .sp-l{position:absolute;bottom:5vh;margin:0;color:#6B7487;font-size:.95rem;opacity:0;transition:opacity .4s}
 #splash.wait .sp-l{opacity:1}
+#splash.quick img{opacity:1;width:min(46vw,220px)!important}
 #splash.out{opacity:0;pointer-events:none}
 @keyframes spFly{0%{opacity:0;transform:translate(-18vw,-34vh) scale(.02) rotate(-8deg);filter:blur(2px)}10%{opacity:1}45%{transform:translate(-6vw,-14vh) scale(.18) rotate(5deg);filter:none}70%{transform:translate(2vw,-3vh) scale(.6) rotate(-3deg)}88%{transform:translate(0,0) scale(1.05) rotate(1deg)}100%{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){#splash.go .sp-e{animation:none;opacity:1}}
@@ -148,6 +149,8 @@ window.spHide=function(){if(!sp||sp.classList.contains('out'))return;sp.classLis
 function chk(){if(anim&&ready)setTimeout(spHide,400);else if(anim)sp.classList.add('wait')}
 window.spReady=function(){ready=1;chk()};
 function go(){if(started)return;started=1;sp.classList.add('go');setTimeout(function(){anim=1;chk()},4800);setTimeout(spHide,25000)}
+var td=new Date().toLocaleDateString('en-CA'),seen=0;try{seen=localStorage.getItem('mz-splash')===td;if(!seen)localStorage.setItem('mz-splash',td)}catch(x){}
+if(seen){sp.classList.add('quick');anim=1;started=1;sp.classList.add('wait');setTimeout(spHide,25000);return}
 if(e.complete)go();else{e.onload=go;e.onerror=spHide}setTimeout(go,1500);})();
 </script>
 <div class="wrap">
@@ -202,7 +205,7 @@ async function tryLogin(){const b=document.getElementById('go'),m=document.getEl
   if(res&&res.ok&&res.token){sset(res.token,res.exp,remember);document.getElementById('pw').value='';document.body.classList.remove('auth');await load();return}
   b.disabled=false;b.classList.remove('busy');b.querySelector('.bl').textContent='دخول';document.getElementById('pw').value='';
   m.textContent=res&&res.error==='locked'?`تم إيقاف الدخول لهذا الحساب مؤقتًا بعد محاولات خاطئة متكررة. حاول بعد ${res.min||15} دقيقة.`:res&&res.error==='invalid'?'اسم المستخدم أو كلمة المرور غير صحيحة.'+(res.left&&res.left<=2?` (${res.left===1?'متبقية محاولة واحدة':'متبقٍ محاولتان'} قبل الإيقاف المؤقت)`:''):res&&res.error==='net'?'تعذر الاتصال. تأكد من اتصال الإنترنت وحاول مجددًا.':'حدث خطأ في الخادم. حاول مجددًا.';m.hidden=false;document.getElementById('pw').focus()}
-async function logout(){const v=sget();sclear();RAW={};S={};D={};M=[];E=[];O=[];if(chart){chart.destroy();chart=null}loginView();try{history.replaceState(null,'',location.pathname)}catch(e){}
+async function logout(){const v=sget();sclear();try{localStorage.removeItem('mz-pos')}catch(e){}RAW={};S={};D={};M=[];E=[];O=[];if(chart){chart.destroy();chart=null}loginView();try{history.replaceState(null,'',location.pathname)}catch(e){}
   if(v)try{await api({action:'logout',token:v.t})}catch(e){}}
 window.addEventListener('pageshow',e=>{if(e.persisted&&!sget())location.reload()});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&!sget()&&!document.body.classList.contains('auth'))logout()});
@@ -247,7 +250,7 @@ async function load(fromLogin){
       Object.entries(g).forEach(([k,v])=>{const [m,item]=k.split('|');O.push({k:m,item,pm:pr[k],type:pr[k]?'موردين أولوية':'موردين',v,ap:1,prio:!!pr[k]})});
       if(M.length){const L=M[M.length-1];if(!L.sup)L.sup=AP.total}}
     if(ITEMS.length&&M.length){const L=M[M.length-1];if(!L.exp)L.exp=itemsInfo().risk}
-    render();window.spReady&&spReady();
+    if(!restorePos())render();window.spReady&&spReady();
   }catch(err){window.spReady&&spReady();document.getElementById('asof').textContent='';document.getElementById('panel').innerHTML='<div class="msg">تعذر الاتصال بالبيانات. تأكد من اتصال الإنترنت وحاول مجددًا.</div>';console.error(err)}
 }
 
@@ -377,7 +380,7 @@ function futO(){const ck=curK();return O.filter(o=>o.k>ck&&o.type!=='تحصيل 
 function extraTiles(){
   const f=futO(),tot=f.reduce((a,o)=>a+o.v,0),ms=[...new Set(f.map(o=>o.k))].sort();
   const ck=curK(),cur=O.filter(o=>o.k===ck&&o.type!=='تحصيل متوقع').reduce((a,o)=>a+o.v,0);
-  const t1=`<button class="tile ${V.sec==='obl'?'on':''}" onclick="go('obl')"><div class="n">الالتزامات</div><div class="v num">${fmt(cur+tot)}</div><div class="h">${mname(ck)}: ${fmt(cur)}${ms.length?' · القادمة حتى '+mname(ms[ms.length-1])+': '+fmt(tot):''}</div></button>`;
+  const t1=`<button class="tile ${V.sec==='obl'?'on':''}" onclick="go('obl')"><div class="n">التزامات ${mname(ck)}</div><div class="v num">${fmt(cur)}</div><div class="h">${ms.length?'لحد '+mname(ms[ms.length-1])+' (شامل الشهر الحالي): '+fmt(cur+tot):'لا توجد التزامات بعد هذا الشهر'}</div></button>`;
   if(!DOCS.length)return {obl:t1};
   const c={bad:0,warn:0,ok:0};DOCS.forEach(x=>c[docCls(x.d)]++);
   const t2=`<button class="tile ${V.sec==='docs'?'on':''}" onclick="go('docs')"><div class="n">المستندات والإقامات</div><div class="v">${c.bad?'<i class="sd r"></i> '+c.bad+' ':''}${c.warn?'<i class="sd y"></i> '+c.warn+' ':''}${c.ok?'<i class="sd g"></i> '+c.ok:''}</div><div class="h">${c.bad?'توجد مستندات تحتاج إلى تجديد خلال شهر':c.warn?'توجد مستندات تنتهي خلال ٣ أشهر':'كل المستندات سارية'}</div></button>`;
@@ -543,7 +546,7 @@ function renderObl(){
   let h=`<h2>الالتزامات</h2><p class="sub">من ${mname(ck)} إلى ${ms.length?mname(ms[ms.length-1]):mname(ck)} · الرواتب والإيجار والتأمينات تتكرر تلقائيًا من الإعدادات (الإيجار أول كل شهر) · اضغط على أي بند لعرض تفاصيله</p>`;
   if(!all.length)return h+'<p>لا توجد التزامات مسجلة.</p>';
   const tot=all.reduce((a,o)=>a+o.v,0);
-  h+=`<div class="aging">${OBC.map(([c,n])=>{const L=all.filter(o=>oCat(o)===c);if(!L.length)return '';const t=L.reduce((a,o)=>a+o.v,0),tc=L.filter(o=>o.k===ck).reduce((a,o)=>a+o.v,0);return `<button class="ag ${c==='supP'?'bad':''} ${OBF===c?'sel':''}" onclick="OBF=OBF==='${c}'?'all':'${c}';renderPanel()"><div class="an">${n}</div><div class="av num">${fmt(t)}</div><div class="an">${mname(ck).split(' ')[0]}: ${fmt(tc)}</div></button>`}).join('')}<div class="ag tot"><div class="an">الإجمالي</div><div class="av num">${fmt(tot)}</div></div></div>`;
+  h+=`<div class="aging">${OBC.map(([c,n])=>{const L=all.filter(o=>oCat(o)===c);if(!L.length)return '';const t=L.reduce((a,o)=>a+o.v,0),tc=L.filter(o=>o.k===ck).reduce((a,o)=>a+o.v,0);const lm=MONTHS[+ms[ms.length-1].slice(5)-1];return `<button class="ag ${c==='supP'?'bad':''} ${OBF===c?'sel':''}" onclick="OBF=OBF==='${c}'?'all':'${c}';renderPanel()"><div class="an">${n}</div><div class="av num">${fmt(tc)}</div><div class="an">الشهر الحالي · لحد ${lm}: ${fmt(t)}</div></button>`}).join('')}<div class="ag tot"><div class="an">الإجمالي</div><div class="av num">${fmt(all.filter(o=>o.k===ck).reduce((a,o)=>a+o.v,0))}</div><div class="an">الشهر الحالي · لحد ${MONTHS[+ms[ms.length-1].slice(5)-1]}: ${fmt(tot)}</div></div></div>`;
   if(INS&&INS.a0)h+=insBox();
   h+=`<div class="chart"><canvas id="cv"></canvas></div>`;
   const F=OBF==='all'?all:all.filter(o=>oCat(o)===OBF);
@@ -558,10 +561,12 @@ function renderDocs(){
   const groups=[...new Set([...DOCTYPES,...DOCS.map(x=>x.type)])].filter(t=>DOCS.some(x=>x.type===t));
   return h+groups.map(t=>`<h3 class="dg">${esc(t||'أخرى')}</h3>`+DOCS.filter(x=>x.type===t).map(x=>{const n=daysTo(x.d),c=docCls(x.d);
     return `<div class="doc ${c}"><div><b><bdi>${esc(x.name||x.type)}</bdi></b><div class="h">ينتهي ${dname(x.d)} · ${n<0?'منتهي من '+(-n)+' يوم':n===0?'ينتهي اليوم':'متبقٍ '+n+' يوم'}${x.note?' · '+esc(x.note):''}</div></div><div class="num">${x.v?fmt(x.v):''}</div></div>`}).join('')).join('')}
-function go(sec){V={tab:tabOf(sec),sec,y:null,k:null};render();const t=document.getElementById('tiles'),tb=document.getElementById('tabs');if(t)window.scrollTo({top:t.getBoundingClientRect().top+window.scrollY-(tb?tb.offsetHeight:0)-10,behavior:'smooth'})}
-function goTab(t){V={tab:t,sec:null,y:null,k:null};render();window.scrollTo({top:0,behavior:'smooth'})}
-function pickY(y){V.y=y;V.k=null;renderPanel()}
-function pickK(k){V.k=k;renderPanel()}
+function go(sec){V={tab:tabOf(sec),sec,y:null,k:null};render();savePos();const t=document.getElementById('tiles'),tb=document.getElementById('tabs');if(t)window.scrollTo({top:t.getBoundingClientRect().top+window.scrollY-(tb?tb.offsetHeight:0)-10,behavior:'smooth'})}
+function goTab(t){V={tab:t,sec:null,y:null,k:null};render();window.scrollTo({top:0,behavior:'smooth'});savePos()}
+function savePos(){try{localStorage.setItem('mz-pos',JSON.stringify({tab:V.tab,sec:V.sec,y:V.y,k:V.k,t:Date.now()}))}catch(e){}}
+function restorePos(){try{const p=JSON.parse(localStorage.getItem('mz-pos')||'null');if(!p||Date.now()-p.t>3*36e5||!TABS.some(x=>x.id===p.tab))return false;V={tab:p.tab,sec:p.sec,y:p.y,k:p.k};render();return true}catch(e){return false}}
+function pickY(y){V.y=y;V.k=null;renderPanel();savePos()}
+function pickK(k){V.k=k;renderPanel();savePos()}
 
 function renderPanel(){
   const id=V.sec,s=SECS[id],last=M[M.length-1];
