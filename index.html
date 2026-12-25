@@ -135,9 +135,11 @@ body.auth #panel{background:none;border:0;box-shadow:none;padding:0}
 #splash.still img{display:block}
 #splash.out{opacity:0;pointer-events:none}
 .chip.ok{background:var(--okbg)}.chip.warn{background:var(--amberbg)}.chip.bad{background:var(--redbg)}
-.stmt{width:100%;border-collapse:collapse;font-size:.8rem;margin-top:8px}
-.stmt th,.stmt td{border-bottom:1px solid var(--line);padding:6px 3px;text-align:start;vertical-align:top}
-.stmt th{color:var(--muted);font-weight:600}.stmt .n{text-align:left;white-space:nowrap}
+.stmt{width:100%;max-width:460px;margin-inline:auto;table-layout:fixed;border-collapse:collapse;font-size:.8rem;margin-top:8px}
+.stmt th,.stmt td{border-bottom:1px solid var(--line);padding:6px 2px;text-align:center;vertical-align:top;overflow-wrap:anywhere}
+.stmt th:nth-child(1){width:21%}.stmt th:nth-child(2){width:33%}.stmt th:nth-child(3),.stmt th:nth-child(4){width:23%}
+.stmt td.n{white-space:nowrap}
+.stmt th{color:var(--muted);font-weight:600}
 .stmt td small{display:block;font-size:.72rem}
 .stmt .late td{background:var(--redbg);color:var(--red)}
 .stmt .cr-row td{color:var(--green)}
