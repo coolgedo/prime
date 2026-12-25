@@ -135,6 +135,13 @@ body.auth #panel{background:none;border:0;box-shadow:none;padding:0}
 #splash.still img{display:block}
 #splash.out{opacity:0;pointer-events:none}
 .chip.ok{background:var(--okbg)}.chip.warn{background:var(--amberbg)}.chip.bad{background:var(--redbg)}
+.stmt{width:100%;border-collapse:collapse;font-size:.8rem;margin-top:8px}
+.stmt th,.stmt td{border-bottom:1px solid var(--line);padding:6px 3px;text-align:start;vertical-align:top}
+.stmt th{color:var(--muted);font-weight:600}.stmt .n{text-align:left;white-space:nowrap}
+.stmt td small{display:block;font-size:.72rem}
+.stmt .late td{background:var(--redbg);color:var(--red)}
+.stmt .cr-row td{color:var(--green)}
+.stmt tfoot td{font-weight:700;font-size:.9rem;border-top:2px solid var(--ink)}
 </style>
 </head>
 <body>
@@ -409,7 +416,7 @@ function buildAP(sr,mr){
     const o=inv.filter(x=>x.rem>0.0005),b=[0,0,0,0,0];o.forEach(x=>{x.sup=S.name;x.prio=S.prio;b[bucketOf(x.due)]+=x.rem;open.push(x)});
     const bal=o.reduce((a,x)=>a+x.rem,0)-Math.max(cr,0);
     const lastPay=m.filter(x=>/سداد|دفع/.test(x.type)).map(x=>x.d).pop()||'';
-    list.push({...S,bal,b,open:o,lastPay,paid,invTotal:inv.reduce((a,x)=>a+x.v,0)});
+    list.push({...S,bal,b,open:o,lastPay,paid,mv:m,invTotal:inv.reduce((a,x)=>a+x.v,0)});
   });
   list.sort((a,b)=>(b.prio-a.prio)||(b.bal-a.bal));
   const B=[0,0,0,0,0];list.forEach(S=>S.b.forEach((v,i)=>B[i]+=v));
@@ -418,6 +425,19 @@ function apTile(){if(!AP)return '';return `<button class="tile ${V.sec==='ap'?'o
 let APZ=true;
 const attrQ=v=>esc(String(v||'').toLowerCase());
 function apCsv(){csvDl('موردين '+(AP.to||''),[['المورد','طريقة الدفع','مدة السداد (يوم)','أولوية',...BUCKETS,'الرصيد','آخر سداد'],...AP.list.filter(S=>!APZ||Math.abs(S.bal)>=0.0005).map(S=>[S.name,S.cash?'كاش':'آجل',S.days,S.prio?'نعم':'',...S.b.map(v=>v.toFixed(3)),S.bal.toFixed(3),S.lastPay||''])])}
+const fs3=n=>(Math.round(n*1000)/1000).toLocaleString('en-US',{minimumFractionDigits:3,maximumFractionDigits:3});
+const sday=d=>d.slice(8)+'/'+d.slice(5,7)+'/'+d.slice(2,4);
+function stmt(S){if(!S.mv.length)return '<p class="sub">لا توجد حركات مسجلة.</p>';
+  const open=new Map(S.open.map(x=>[x.no+'|'+x.d+'|'+x.v,x.rem]));
+  const isOpen=x=>/رصيد/.test(x.no),rows=[...S.mv].sort((a,b)=>isOpen(b)-isOpen(a)||a.d.localeCompare(b.d));
+  let bal=0,late=0;
+  const body=rows.map(x=>{const cr=/سداد|مرتجع|دفع|خصم/.test(x.type),v=cr?-x.v:x.v;bal+=v;
+    const k=x.no+'|'+x.d+'|'+x.v,rem=cr?undefined:open.get(k),due=addDays(x.d,S.days),isLate=rem!==undefined&&daysTo(due)<0;
+    if(isLate)late+=rem;
+    const ref=isOpen(x)?'رصيد أول المدة':cr?esc(x.type)+(x.no?' <bdi>'+esc(x.no)+'</bdi>':''):'<bdi>'+esc(x.no||'—')+'</bdi>';
+    const sub=isLate?`متأخرة ${-daysTo(due)} يوم${rem<x.v-0.0005?' · متبقي '+fs3(rem):''}`:'';
+    return `<tr class="${isLate?'late':cr?'cr-row':''}"><td><bdi>${sday(x.d)}</bdi></td><td>${ref}${sub?`<small>${sub}</small>`:''}</td><td class="n"><bdi dir="ltr">${fs3(v)}</bdi></td><td class="n"><bdi dir="ltr">${fs3(bal)}</bdi></td></tr>`}).join('');
+  return `<table class="stmt"><thead><tr><th>التاريخ</th><th>رقم المستند</th><th>المبلغ</th><th>الرصيد</th></tr></thead><tbody>${body}</tbody><tfoot>${late>0.0005?`<tr class="late"><td colspan="3">منه متأخر</td><td class="n"><bdi dir="ltr">${fs3(late)}</bdi></td></tr>`:''}<tr><td colspan="3">الرصيد المستحق ${CUR}</td><td class="n"><bdi dir="ltr">${fs3(S.bal)}</bdi></td></tr></tfoot></table>`}
 function renderAP(){
   const A=AP,cls=['ok','warn','warn','bad','bad'];
   let h=`<h2>حسابات الموردين</h2><p class="sub">الرصيد = الفواتير − السداد والمرتجعات · يُخصم السداد من أقدم فاتورة · كاش = 30 يوم، آجل = 90 يوم من تاريخ الفاتورة</p>`;
@@ -426,7 +446,7 @@ function renderAP(){
   h+=`<div class="srch"><input type="search" placeholder="ابحث باسم المورد" data-cnt="apc" oninput="liveFilter(this,'details.sup')"><span id="apc" class="sub"></span><label><input type="checkbox" ${APZ?'checked':''} onchange="APZ=this.checked;renderPanel()"> إخفاء الرصيد الصفري${zc?' ('+zc+')':''}</label><button class="xbtn" onclick="apCsv()"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/></svg> تصدير Excel</button></div>`;
   h+=A.list.filter(S=>!APZ||Math.abs(S.bal)>=0.0005).map(S=>`<details class="mo sup" data-n="${attrQ(S.name)}"><summary><span>${S.prio?'<i class="sd r"></i> ':''}<bdi>${esc(S.name)}</bdi> <small>${S.prio?'أولوية · ':''}(${S.cash?'كاش':'آجل'} · ${S.days} يوم)</small></span><b class="num">${fmt(S.bal)}</b></summary>
     <div class="agmini">${BUCKETS.map((n,i)=>S.b[i]>0.0005?`<span class="chip ${cls[i]}">${n}: ${fmt(S.b[i])}</span>`:'').join('')||'<span class="chip ok">لا توجد فواتير مفتوحة</span>'}</div>
-    ${S.open.length?`<div class="rows">${S.open.map((x,i)=>{const o=-daysTo(x.due);return `<div>${i+1}. فاتورة ${esc(x.no||'—')} · ${dname(x.d)}<br><small>تستحق ${dname(x.due)} · ${o>0?'متأخرة '+o+' يوم':o===0?'تستحق اليوم':'متبقٍ '+(-o)+' يوم'}${x.rem<x.v-0.0005?' · متبقي من '+fmt(x.v):''}</small></div><div class="num">${fmt(x.rem)}</div>`}).join('')}</div>`:''}
+    ${stmt(S)}
     <p class="sub">${S.lastPay?'آخر سداد: '+dname(S.lastPay)+' · ':''}${S.link?`<a href="${esc(S.link)}" target="_blank" rel="noopener"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12l-8.5 8.5a5 5 0 0 1-7-7L14 5a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 8"/></svg> كشف الحساب</a>`:''}${S.note?' · '+esc(S.note):''}</p></details>`).join('');
   return h}
 const itCls=d=>{const n=daysTo(d);return n<=30?'bad':n<=90?'warn':n<=180?'ok':''};
