@@ -151,6 +151,7 @@ body.auth #panel{background:none;border:0;box-shadow:none;padding:0}
 @media (prefers-reduced-motion:reduce){.tb,.tile,.al,.cell{transition:none}}
 .itg{border:1px solid var(--line);border-inline-start:5px solid var(--muted);border-radius:10px;padding:0 8px;margin-bottom:8px}
 .itg.bad{border-inline-start-color:var(--red)}.itg.warn{border-inline-start-color:#E0A800}.itg.ok{border-inline-start-color:var(--green)}
+.itg.bad{background:var(--redbg)}.itg.warn,.itg#itg-slow{background:var(--amberbg)}.itg.ok{background:var(--okbg)}.itg#itg-nd{background:color-mix(in srgb,var(--muted) 12%,var(--surface))}.itg#itg-slow{border-inline-start-color:var(--amber)}
 .itg summary{display:flex;justify-content:space-between;gap:8px;cursor:pointer;font-weight:600;padding:12px 2px;color:var(--ink)}
 .itg.bad[open] summary,.itg.bad summary{color:var(--red)}
 .stmt.inv th:nth-child(1){width:40%}.stmt.inv th:nth-child(2){width:13%}.stmt.inv th:nth-child(3){width:28%}.stmt.inv th:nth-child(5){width:19%}
