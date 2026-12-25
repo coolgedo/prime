@@ -8,7 +8,6 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="referrer" content="no-referrer">
-<link rel="preload" as="image" href="logo-900.webp">
 <title>صيدلية برايم | Mazeed Finance</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -127,31 +126,33 @@ body.auth #panel{background:none;border:0;box-shadow:none;padding:0}
 .brandtag{display:flex;justify-content:flex-start;align-items:center;gap:6px;margin:4px 0 0;font-size:.82rem;font-weight:700;letter-spacing:.2px;color:#0E2148}
 .brandtag img{width:36px;height:36px}
 .bm{color:#0E2148}.bf{color:#0B8A8F}
-#splash{position:fixed;inset:0;z-index:999;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.5vh;transition:opacity .6s ease;cursor:pointer;overflow:hidden}
-#splash img{opacity:0}
-#splash .sp-e{width:min(94vw,84vh*.896);max-height:84vh;object-fit:contain}
-#splash.go .sp-e{animation:spFly 2.4s cubic-bezier(.5,0,.2,1) forwards}
-#splash .sp-l{position:absolute;bottom:5vh;margin:0;color:#6B7487;font-size:.95rem;opacity:0;transition:opacity .4s}
+#splash{position:fixed;inset:0;z-index:999;background:#03142e;transition:opacity .6s ease;cursor:pointer;overflow:hidden}
+#splash video,#splash img{width:100%;height:100%;object-fit:contain;display:block}
+#splash img{display:none}
+#splash .sp-l{position:absolute;left:0;right:0;bottom:2.5vh;margin:0;text-align:center;color:#C9D6EA;font-size:.95rem;opacity:0;transition:opacity .4s}
 #splash.wait .sp-l{opacity:1}
-#splash.quick img{opacity:1;width:min(46vw,220px)!important}
+#splash.still video{display:none}
+#splash.still img{display:block}
 #splash.out{opacity:0;pointer-events:none}
-@keyframes spFly{0%{opacity:0;transform:translate(-18vw,-34vh) scale(.02) rotate(-8deg);filter:blur(2px)}10%{opacity:1}45%{transform:translate(-6vw,-14vh) scale(.18) rotate(5deg);filter:none}70%{transform:translate(2vw,-3vh) scale(.6) rotate(-3deg)}88%{transform:translate(0,0) scale(1.05) rotate(1deg)}100%{opacity:1;transform:none}}
-@media (prefers-reduced-motion:reduce){#splash.go .sp-e{animation:none;opacity:1}}
 .chip.ok{background:var(--okbg)}.chip.warn{background:var(--amberbg)}.chip.bad{background:var(--redbg)}
 </style>
 </head>
 <body>
-<div id="splash" onclick="spHide()" aria-hidden="true"><img class="sp-e" src="logo-900.webp" alt="Mazeed Finance"><p class="sp-l">جارٍ تحميل البيانات...</p></div>
+<div id="splash" onclick="spHide()" aria-hidden="true"><video muted playsinline></video><img src="intro-end.jpg" alt="Mazeed Finance"><p class="sp-l">جارٍ تحميل البيانات...</p></div>
 <script>
-(function(){var sp=document.getElementById('splash'),e=sp.querySelector('.sp-e'),started=0;
+(function(){var sp=document.getElementById('splash'),v=sp.querySelector('video');
 var anim=0,ready=0;
-window.spHide=function(){if(!sp||sp.classList.contains('out'))return;sp.classList.add('out');setTimeout(function(){sp.remove()},700)};
+window.spHide=function(){if(!sp||sp.classList.contains('out'))return;sp.classList.add('out');v.pause();setTimeout(function(){sp.remove()},700)};
 function chk(){if(anim&&ready)setTimeout(spHide,400);else if(anim)sp.classList.add('wait')}
 window.spReady=function(){ready=1;chk()};
-function go(){if(started)return;started=1;sp.classList.add('go');setTimeout(function(){anim=1;chk()},4800);setTimeout(spHide,25000)}
+function done(){if(anim)return;anim=1;chk()}
+function still(ms){sp.classList.add('still');setTimeout(done,ms)}
 var td=new Date().toLocaleDateString('en-CA'),seen=0;try{seen=localStorage.getItem('mz-splash')===td;if(!seen)localStorage.setItem('mz-splash',td)}catch(x){}
-if(seen){sp.classList.add('quick');anim=1;started=1;sp.classList.add('wait');setTimeout(spHide,25000);return}
-if(e.complete)go();else{e.onload=go;e.onerror=spHide}setTimeout(go,1500);})();
+setTimeout(spHide,25000);
+if(seen){still(0);return}
+v.muted=true;v.onended=done;v.onerror=function(){still(1500)};v.src='intro.mp4';
+var p=v.play();if(p)p.catch(function(){still(1500)});
+setTimeout(function(){if(!anim){if(v.currentTime<.1)still(0);done()}},7000);})();
 </script>
 <div class="wrap">
   <header class="hd"><div><h1 id="title">صيدلية برايم</h1><p class="brandtag"><img src="icon-128.png" alt=""><bdi dir="ltr"><span class="bm">Mazeed</span> <span class="bf">Finance</span></bdi></p><p id="asof">جارٍ تحميل البيانات...</p></div><button id="out" class="outb" onclick="logout()" style="display:none">خروج</button></header>
