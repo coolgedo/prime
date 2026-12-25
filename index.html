@@ -158,10 +158,10 @@ body.auth #panel{background:none;border:0;box-shadow:none;padding:0}
 .itg.bad{background:var(--redbg)}.itg.warn,.itg#itg-slow{background:var(--amberbg)}.itg.ok{background:var(--okbg)}.itg#itg-nd{background:color-mix(in srgb,var(--muted) 12%,var(--surface))}.itg#itg-slow{border-inline-start-color:var(--amber)}
 .itg summary{display:flex;justify-content:space-between;gap:8px;cursor:pointer;font-weight:600;padding:12px 2px;color:var(--ink)}
 .itg.bad[open] summary,.itg.bad summary{color:var(--red)}
-.stmt.inv th:nth-child(1){width:40%}.stmt.inv th:nth-child(2){width:13%}.stmt.inv th:nth-child(3){width:28%}.stmt.inv th:nth-child(5){width:19%}
+.stmt.inv th:nth-child(1){width:22%}.stmt.inv th:nth-child(2){width:34%}.stmt.inv th:nth-child(3){width:10%}.stmt.inv th:nth-child(4){width:18%}.stmt.inv th:nth-child(6){width:16%}
 .stmt.inv .nt{display:none}
-@media (min-width:641px){.stmt.inv{max-width:none}.stmt.inv .nt{display:table-cell}.stmt.inv .mnote{display:none}.stmt.inv th:nth-child(1){width:30%}.stmt.inv th:nth-child(2){width:9%}.stmt.inv th:nth-child(3){width:15%}.stmt.inv th:nth-child(4){width:34%}.stmt.inv th:nth-child(5){width:12%}}
-.stmt.inv td:first-child{text-align:start}
+@media (min-width:641px){.stmt.inv{max-width:none}.stmt.inv .nt{display:table-cell}.stmt.inv .mnote{display:none}.stmt.inv th:nth-child(1){width:12%}.stmt.inv th:nth-child(2){width:27%}.stmt.inv th:nth-child(3){width:7%}.stmt.inv th:nth-child(4){width:12%}.stmt.inv th:nth-child(5){width:30%}.stmt.inv th:nth-child(6){width:12%}}
+.stmt.inv td:first-child,.stmt.inv td:nth-child(2){text-align:start}.stmt.inv td.cd{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.78rem;color:var(--muted);word-break:break-all;user-select:all}
 .stmt{font-size:.76rem}
 .icode{display:inline-block;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.74rem;color:var(--muted);background:rgba(14,33,72,.06);border-radius:5px;padding:0 5px;margin-inline-end:6px;white-space:nowrap;user-select:all;vertical-align:1px}
 </style>
@@ -500,8 +500,8 @@ function renderItems(){const I=itemsInfo(),g=I.g,dd=invDays();
   h+='<div id="itl">'+KS.map(k=>{const L=[...g[k]].sort((a,b)=>k==='slow'||k==='nd'?b.v-a.v:a.d.localeCompare(b.d));
     const rows=L.map(x=>{const n=x.d?daysTo(x.d):null;
       const note=[n===null?'يُراجع على الرف':n<0?'منتهي':'متبقٍ '+n+' يوم',x.last?'آخر بيع: '+(/^\d{4}-/.test(x.last)?sday(x.last):esc(x.last)):'',x.slow&&k!=='slow'?'بطيء الحركة':'',x.act?'الإجراء: '+esc(x.act):'',x.note?esc(x.note):''].filter(Boolean).join(' · ');
-      return `<tr data-n="${attrQ(x.name+' '+(x.code||''))}"><td>${x.code?`<span class="icode" dir="ltr">${esc(x.code)}</span>`:''}<bdi>${esc(x.name)}</bdi><small class="mnote">${note}</small></td><td>${x.qty||'—'}</td><td><bdi>${x.d?sday(x.d):'—'}</bdi></td><td class="nt">${note}</td><td class="n"><bdi dir="ltr">${fs3(x.v)}</bdi></td></tr>`}).join('');
-    return `<details class="itg ${hc[k]}" id="itg-${k}" ${ITF===k?'open':''}><summary><span>${IT_LBL[k]} <small>(${L.length} صنف)</small></span><b class="num">${fmt(I.sum(L))}</b></summary>${L.length?`<table class="stmt inv"><thead><tr><th>الكود · اسم الصنف</th><th>الكمية</th><th>تاريخ الانتهاء</th><th class="nt">ملاحظات</th><th>المبلغ</th></tr></thead><tbody>${rows}</tbody></table>`:'<p class="sub">لا توجد أصناف هنا</p>'}</details>`}).join('')+'</div>';
+      return `<tr data-n="${attrQ(x.name+' '+(x.code||''))}"><td class="cd"><bdi dir="ltr">${x.code?esc(x.code):'—'}</bdi></td><td><bdi>${esc(x.name)}</bdi><small class="mnote">${note}</small></td><td>${x.qty||'—'}</td><td><bdi>${x.d?sday(x.d):'—'}</bdi></td><td class="nt">${note}</td><td class="n"><bdi dir="ltr">${fs3(x.v)}</bdi></td></tr>`}).join('');
+    return `<details class="itg ${hc[k]}" id="itg-${k}" ${ITF===k?'open':''}><summary><span>${IT_LBL[k]} <small>(${L.length} صنف)</small></span><b class="num">${fmt(I.sum(L))}</b></summary>${L.length?`<table class="stmt inv"><thead><tr><th>الكود</th><th>اسم الصنف</th><th>الكمية</th><th>تاريخ الانتهاء</th><th class="nt">ملاحظات</th><th>المبلغ</th></tr></thead><tbody>${rows}</tbody></table>`:'<p class="sub">لا توجد أصناف هنا</p>'}</details>`}).join('')+'</div>';
   if(I.done.length)h+=`<p class="sub"><svg class="ico green" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg> ${I.done.length} صنف مُغلق (أُرجع / أُتلف / بِيع) وغير محسوب ضمن المخاطر.</p>`;
   return h}
 function collInfo(){const st=(S['بداية التحصيل']||'2026-12-19').trim(),days=DAY.filter(x=>x.d>=st).slice().sort((a,b)=>a.d.localeCompare(b.d));
