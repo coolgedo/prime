@@ -447,11 +447,14 @@ const sday=d=>d.slice(8)+'/'+d.slice(5,7)+'/'+d.slice(0,4);
 function stmt(S){if(!S.mv.length)return '<p class="sub">لا توجد حركات مسجلة.</p>';
   const open=new Map(S.open.map(x=>[x.no+'|'+x.d+'|'+x.v,x.rem]));
   const isOpen=x=>/رصيد/.test(x.no),rows=[...S.mv].sort((a,b)=>isOpen(b)-isOpen(a)||a.d.localeCompare(b.d));
-  let bal=0,late=0;
-  const body=rows.map(x=>{const cr=/سداد|مرتجع|دفع|خصم/.test(x.type),v=cr?-x.v:x.v;bal+=v;
+  let bal=0,late=0,head='';
+  const ob=rows.filter(isOpen);
+  if(ob.length){let rem=0;ob.forEach(x=>{bal+=x.v;const r=open.get(x.no+'|'+x.d+'|'+x.v);if(r!==undefined&&daysTo(addDays(x.d,S.days))<0)rem+=r});late+=rem;
+    head=`<tr class="${rem>0.0005?'late':''}"><td>—</td><td>رصيد أول المدة${rem>0.0005?`<small>منه متأخر ${fs3(rem)}</small>`:''}</td><td class="n"><bdi dir="ltr">${fs3(bal)}</bdi></td><td class="n"><bdi dir="ltr">${fs3(bal)}</bdi></td></tr>`}
+  const body=head+rows.filter(x=>!isOpen(x)).map(x=>{const cr=/سداد|مرتجع|دفع|خصم/.test(x.type),v=cr?-x.v:x.v;bal+=v;
     const k=x.no+'|'+x.d+'|'+x.v,rem=cr?undefined:open.get(k),due=addDays(x.d,S.days),isLate=rem!==undefined&&daysTo(due)<0;
     if(isLate)late+=rem;
-    const ref=isOpen(x)?'رصيد أول المدة':cr?esc(x.type)+(x.no?' <bdi>'+esc(x.no)+'</bdi>':''):'<bdi>'+esc(x.no||'—')+'</bdi>';
+    const ref=cr?esc(x.type)+(x.no?' <bdi>'+esc(x.no)+'</bdi>':''):'<bdi>'+esc(x.no||'—')+'</bdi>';
     const sub=isLate?`متأخرة ${-daysTo(due)} يوم${rem<x.v-0.0005?' · متبقي '+fs3(rem):''}`:'';
     return `<tr class="${isLate?'late':cr?'cr-row':''}"><td><bdi>${sday(x.d)}</bdi></td><td>${ref}${sub?`<small>${sub}</small>`:''}</td><td class="n"><bdi dir="ltr">${fs3(v)}</bdi></td><td class="n"><bdi dir="ltr">${fs3(bal)}</bdi></td></tr>`}).join('');
   return `<table class="stmt"><thead><tr><th>التاريخ</th><th>رقم المستند</th><th>المبلغ</th><th>الرصيد</th></tr></thead><tbody>${body}</tbody><tfoot>${late>0.0005?`<tr class="late"><td colspan="3">منه متأخر</td><td class="n"><bdi dir="ltr">${fs3(late)}</bdi></td></tr>`:''}<tr><td colspan="3">الرصيد المستحق ${CUR}</td><td class="n"><bdi dir="ltr">${fs3(S.bal)}</bdi></td></tr></tfoot></table>`}
