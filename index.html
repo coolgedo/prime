@@ -149,6 +149,10 @@ body.auth #panel{background:none;border:0;box-shadow:none;padding:0}
 .tb:active,.tile:active,.al:active,.cell:not(.empty):active,.itf .ag:active{transform:scale(.96);box-shadow:0 2px 6px rgba(14,48,42,.2)}
 .tabs{padding-top:6px}
 @media (prefers-reduced-motion:reduce){.tb,.tile,.al,.cell{transition:none}}
+.ag,.doc,details:not([open]),.xbtn,details>summary{transition:transform .18s ease,box-shadow .18s ease}
+@media (hover:hover){.ag:hover,.doc:hover,details:not([open]):hover,.xbtn:hover,details[open]>summary:hover{transform:translateY(-4px);box-shadow:0 8px 16px rgba(14,48,42,.18)}}
+.ag:active,.doc:active,details:not([open]):active,.xbtn:active,details[open]>summary:active{transform:scale(.97)}
+@media (prefers-reduced-motion:reduce){.ag,.doc,details:not([open]),.xbtn,details>summary,.itf .ag{transition:none}}
 .itg{border:1px solid var(--line);border-inline-start:5px solid var(--muted);border-radius:10px;padding:0 8px;margin-bottom:8px}
 .itg.bad{border-inline-start-color:var(--red)}.itg.warn{border-inline-start-color:#E0A800}.itg.ok{border-inline-start-color:var(--green)}
 .itg.bad{background:var(--redbg)}.itg.warn,.itg#itg-slow{background:var(--amberbg)}.itg.ok{background:var(--okbg)}.itg#itg-nd{background:color-mix(in srgb,var(--muted) 12%,var(--surface))}.itg#itg-slow{border-inline-start-color:var(--amber)}
