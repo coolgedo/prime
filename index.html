@@ -137,18 +137,27 @@ body.auth #panel{background:none;border:0;box-shadow:none;padding:0}
 .chip.ok{background:var(--okbg)}.chip.warn{background:var(--amberbg)}.chip.bad{background:var(--redbg)}
 .stmt{width:100%;max-width:460px;margin-inline:auto;table-layout:fixed;border-collapse:collapse;font-size:.8rem;margin-top:8px}
 .stmt th,.stmt td{border-bottom:1px solid var(--line);padding:6px 2px;text-align:center;vertical-align:top;overflow-wrap:anywhere}
-.stmt th:nth-child(1){width:21%}.stmt th:nth-child(2){width:33%}.stmt th:nth-child(3),.stmt th:nth-child(4){width:23%}
+.stmt th:nth-child(1){width:26%}.stmt th:nth-child(2){width:30%}.stmt th:nth-child(3),.stmt th:nth-child(4){width:22%}
 .stmt td.n{white-space:nowrap}
 .stmt th{color:var(--muted);font-weight:600}
 .stmt td small{display:block;font-size:.72rem}
 .stmt .late td{background:var(--redbg);color:var(--red)}
 .stmt .cr-row td{color:var(--green)}
 .stmt tfoot td{font-weight:700;font-size:.9rem;border-top:2px solid var(--ink)}
-.tb,.tile,.al,.cell{transition:transform .18s ease,box-shadow .18s ease}
-@media (hover:hover){.tb:hover,.tile:hover,.al:hover,.cell:not(.empty):hover{transform:translateY(-4px);box-shadow:0 8px 16px rgba(14,48,42,.18)}}
-.tb:active,.tile:active,.al:active,.cell:not(.empty):active{transform:scale(.96);box-shadow:0 2px 6px rgba(14,48,42,.2)}
+.tb,.tile,.al,.cell,.itf .ag{transition:transform .18s ease,box-shadow .18s ease}
+@media (hover:hover){.tb:hover,.tile:hover,.al:hover,.cell:not(.empty):hover,.itf .ag:hover{transform:translateY(-4px);box-shadow:0 8px 16px rgba(14,48,42,.18)}}
+.tb:active,.tile:active,.al:active,.cell:not(.empty):active,.itf .ag:active{transform:scale(.96);box-shadow:0 2px 6px rgba(14,48,42,.2)}
 .tabs{padding-top:6px}
 @media (prefers-reduced-motion:reduce){.tb,.tile,.al,.cell{transition:none}}
+.itg{border:1px solid var(--line);border-inline-start:5px solid var(--muted);border-radius:10px;padding:0 8px;margin-bottom:8px}
+.itg.bad{border-inline-start-color:var(--red)}.itg.warn{border-inline-start-color:#E0A800}.itg.ok{border-inline-start-color:var(--green)}
+.itg summary{display:flex;justify-content:space-between;gap:8px;cursor:pointer;font-weight:600;padding:12px 2px;color:var(--ink)}
+.itg.bad[open] summary,.itg.bad summary{color:var(--red)}
+.stmt.inv th:nth-child(1){width:40%}.stmt.inv th:nth-child(2){width:13%}.stmt.inv th:nth-child(3){width:28%}.stmt.inv th:nth-child(5){width:19%}
+.stmt.inv .nt{display:none}
+@media (min-width:641px){.stmt.inv{max-width:none}.stmt.inv .nt{display:table-cell}.stmt.inv .mnote{display:none}.stmt.inv th:nth-child(1){width:30%}.stmt.inv th:nth-child(2){width:9%}.stmt.inv th:nth-child(3){width:15%}.stmt.inv th:nth-child(4){width:34%}.stmt.inv th:nth-child(5){width:12%}}
+.stmt.inv td:first-child{text-align:start}
+.stmt{font-size:.76rem}
 </style>
 </head>
 <body>
@@ -433,7 +442,7 @@ let APZ=true;
 const attrQ=v=>esc(String(v||'').toLowerCase());
 function apCsv(){csvDl('موردين '+(AP.to||''),[['المورد','طريقة الدفع','مدة السداد (يوم)','أولوية',...BUCKETS,'الرصيد','آخر سداد'],...AP.list.filter(S=>!APZ||Math.abs(S.bal)>=0.0005).map(S=>[S.name,S.cash?'كاش':'آجل',S.days,S.prio?'نعم':'',...S.b.map(v=>v.toFixed(3)),S.bal.toFixed(3),S.lastPay||''])])}
 const fs3=n=>(Math.round(n*1000)/1000).toLocaleString('en-US',{minimumFractionDigits:3,maximumFractionDigits:3});
-const sday=d=>d.slice(8)+'/'+d.slice(5,7)+'/'+d.slice(2,4);
+const sday=d=>d.slice(8)+'/'+d.slice(5,7)+'/'+d.slice(0,4);
 function stmt(S){if(!S.mv.length)return '<p class="sub">لا توجد حركات مسجلة.</p>';
   const open=new Map(S.open.map(x=>[x.no+'|'+x.d+'|'+x.v,x.rem]));
   const isOpen=x=>/رصيد/.test(x.no),rows=[...S.mv].sort((a,b)=>isOpen(b)-isOpen(a)||a.d.localeCompare(b.d));
@@ -470,16 +479,20 @@ function itemsTile(){if(!ITEMS.length)return '';const I=itemsInfo(),g=I.g,dd=inv
   return `<button class="tile ${V.sec==='items'?'on':''}" onclick="go('items')"><div class="n">المخزون المعرّض للخطر</div><div class="v num">${fmt(I.risk)}</div><div class="h">${D['المخزون']?'حتى '+dname(D['المخزون'])+' · ':''}${g.bad.length?'<i class="sd r"></i> '+g.bad.length+' ':''}${g.warn.length?'<i class="sd y"></i> '+g.warn.length+' ':''}${g.slow.length?'<svg class="ico brown" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z"/><path d="M12 6v6l4 2"/></svg> '+g.slow.length+' ':''}${g.nd.length?'<i class="sd w"></i> '+g.nd.length:''}${dd?' · المخزون يكفي '+dd+' يوم':''}</div></button>`}
 function itCsv(){const I=itemsInfo(),g=I.g,cat={};Object.keys(g).forEach(k=>g[k].forEach(x=>cat[x.name+'|'+x.d]=IT_LBL[k]));
   csvDl('المخزون المعرض للخطر '+(D['المخزون']||''),[['الصنف','الفئة','الكمية','قيمة التكلفة','تاريخ الانتهاء','بطيء الحركة','آخر بيع','الإجراء','ملاحظة'],...I.open.map(x=>[x.name,cat[x.name+'|'+x.d]||'',x.qty,x.v.toFixed(3),x.d||'',x.slow?'نعم':'',x.last,x.act,x.note])])}
+function itOpen(k){ITF=k;document.querySelectorAll('.itg').forEach(d=>d.open=d.id==='itg-'+k);document.querySelectorAll('.itf .ag').forEach((b,i)=>b.classList.toggle('sel',['bad','warn','ok','slow','nd'][i]===k));const d=document.getElementById('itg-'+k),t=document.getElementById('tabs');window.scrollTo({top:d.getBoundingClientRect().top+window.scrollY-t.offsetHeight-8,behavior:'smooth'})}
+function itFind(inp){const q=inp.value.trim().toLowerCase();let n=0;document.querySelectorAll('.itg').forEach(d=>{let m=0;d.querySelectorAll('tr[data-n]').forEach(r=>{const ok=!q||r.dataset.n.toLowerCase().includes(q);r.style.display=ok?'':'none';if(ok)m++});d.style.display=q&&!m?'none':'';d.open=!!q&&m>0;if(q)n+=m});document.getElementById('itc').textContent=q?n+' نتيجة':''}
 function renderItems(){const I=itemsInfo(),g=I.g,dd=invDays();
   const sub=x=>{const n=x.d?daysTo(x.d):null;return `الكمية ${x.qty||'—'}${x.d?' · '+(n<0?'انتهى '+dname(x.d):'ينتهي '+dname(x.d)+' (متبقٍ '+n+' يوم)'):''}${x.last?' · آخر بيع: '+(/^\d{4}-/.test(x.last)?dname(x.last):esc(x.last)):''}${x.slow&&itCat(x)!=='slow'?' · <svg class="ico brown" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z"/><path d="M12 6v6l4 2"/></svg> بطيء':''}${x.act?' · الإجراء: '+esc(x.act):''}${x.note?' · '+esc(x.note):''}`};
   const cls=x=>{const c=itCat(x);return c==='nd'?'slow':c||'slow'};
   let h=`<h2>المخزون المعرّض للخطر</h2><p class="sub">الإجمالي <b class="num">${fmt(I.risk)}</b> = <i class="sd r"></i> منتهي أو خلال شهر + <i class="sd y"></i> خلال ١–٣ أشهر + <svg class="ico brown" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z"/><path d="M12 6v6l4 2"/></svg> بطيء الحركة. كل صنف محسوب في مربع واحد فقط؛ الصنف المنتهي وبطيء الحركة معًا يُحسب ضمن <i class="sd r"></i> أو <i class="sd y"></i>. مربعا <i class="sd g"></i> و<i class="sd w"></i> للمتابعة وغير داخلين في الإجمالي${dd?' · المخزون يكفي نحو <b>'+dd+' يوم</b> من المبيعات (المعدل المقبول ٣٠–٤٥)':''} · اضغط على أي مربع لتصفية القائمة</p>`;
-  h+=`<div class="aging itf">${['bad','warn','ok','slow','nd'].map(k=>`<button class="ag ${k==='nd'?'':k==='slow'?'warn':k} ${ITF===k?'sel':''}" onclick="ITF=ITF==='${k}'?'all':'${k}';renderPanel()"><div class="an">${IT_LBL[k]}</div><div class="av num">${fmt(I.sum(g[k]))}</div><div class="an">${g[k].length} صنف</div></button>`).join('')}</div>`;
-  let list=ITF==='all'?[...g.bad,...g.warn,...g.ok,...g.slow.filter(x=>!['bad','warn','ok'].includes(itCat(x))),...g.nd.filter(x=>!x.slow)]:g[ITF];
-  list=[...new Set(list)];if(ITF!=='all')list.sort((a,b)=>ITF==='slow'||ITF==='nd'?b.v-a.v:a.d.localeCompare(b.d));
-  h+=`<h3 class="dg">${ITF==='all'?'كل الأصناف':IT_LBL[ITF]} <small>(${list.length})</small>${ITF!=='all'?` · <a href="#" onclick="ITF='all';renderPanel();return false">عرض الكل</a>`:''}</h3>`;
-  h+=`<div class="srch"><input type="search" placeholder="ابحث باسم الصنف" data-cnt="itc" oninput="liveFilter(this,'#itl .doc')"><span id="itc" class="sub"></span><button class="xbtn" onclick="itCsv()"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/></svg> تصدير Excel</button></div>`;
-  h+='<div id="itl">'+(list.length?list.map(x=>`<div class="doc ${cls(x)}" data-n="${attrQ(x.name)}"><div><b><bdi>${esc(x.name)}</bdi></b><div class="h">${sub(x)}</div></div><div class="num">${fmt(x.v)}</div></div>`).join(''):'<p class="sub">لا توجد أصناف هنا <svg class="ico green" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></p>')+'</div>';
+  h+=`<div class="aging itf">${['bad','warn','ok','slow','nd'].map(k=>`<button class="ag ${k==='nd'?'':k==='slow'?'warn':k} ${ITF===k?'sel':''}" onclick="itOpen('${k}')"><div class="an">${IT_LBL[k]}</div><div class="av num">${fmt(I.sum(g[k]))}</div><div class="an">${g[k].length} صنف</div></button>`).join('')}</div>`;
+  const KS=['bad','warn','ok','slow','nd'],hc={bad:'bad',warn:'warn',ok:'ok',slow:'slow',nd:'slow'};
+  h+=`<div class="srch"><input type="search" placeholder="ابحث باسم الصنف" data-cnt="itc" oninput="itFind(this)"><span id="itc" class="sub"></span><button class="xbtn" onclick="itCsv()">تصدير Excel</button></div>`;
+  h+='<div id="itl">'+KS.map(k=>{const L=[...g[k]].sort((a,b)=>k==='slow'||k==='nd'?b.v-a.v:a.d.localeCompare(b.d));
+    const rows=L.map(x=>{const n=x.d?daysTo(x.d):null;
+      const note=[n===null?'يُراجع على الرف':n<0?'منتهي':'متبقٍ '+n+' يوم',x.last?'آخر بيع: '+(/^\d{4}-/.test(x.last)?sday(x.last):esc(x.last)):'',x.slow&&k!=='slow'?'بطيء الحركة':'',x.act?'الإجراء: '+esc(x.act):'',x.note?esc(x.note):''].filter(Boolean).join(' · ');
+      return `<tr data-n="${attrQ(x.name)}"><td><bdi>${esc(x.name)}</bdi><small class="mnote">${note}</small></td><td>${x.qty||'—'}</td><td><bdi>${x.d?sday(x.d):'—'}</bdi></td><td class="nt">${note}</td><td class="n"><bdi dir="ltr">${fs3(x.v)}</bdi></td></tr>`}).join('');
+    return `<details class="itg ${hc[k]}" id="itg-${k}" ${ITF===k?'open':''}><summary><span>${IT_LBL[k]} <small>(${L.length} صنف)</small></span><b class="num">${fmt(I.sum(L))}</b></summary>${L.length?`<table class="stmt inv"><thead><tr><th>اسم الصنف</th><th>الكمية</th><th>تاريخ الانتهاء</th><th class="nt">ملاحظات</th><th>المبلغ</th></tr></thead><tbody>${rows}</tbody></table>`:'<p class="sub">لا توجد أصناف هنا</p>'}</details>`}).join('')+'</div>';
   if(I.done.length)h+=`<p class="sub"><svg class="ico green" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg> ${I.done.length} صنف مُغلق (أُرجع / أُتلف / بِيع) وغير محسوب ضمن المخاطر.</p>`;
   return h}
 function collInfo(){const st=(S['بداية التحصيل']||'2026-12-19').trim(),days=DAY.filter(x=>x.d>=st).slice().sort((a,b)=>a.d.localeCompare(b.d));
