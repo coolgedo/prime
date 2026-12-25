@@ -8,7 +8,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="referrer" content="no-referrer">
-<title>صيدلية برايم | Mazeed Finance</title>
+<title>برايم فارماسي | Mazeed Finance</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -20,7 +20,7 @@
 *,*::before,*::after{box-sizing:inherit}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:"IBM Plex Sans Arabic",Tahoma,"Segoe UI",sans-serif;line-height:1.6}
 .wrap{max-width:1080px;margin:0 auto;padding:18px 14px 50px}
-header h1{font-size:1.5rem;margin:0}
+header h1{font-size:2rem;font-weight:800;margin:0}
 header p{margin:2px 0 16px;color:var(--muted);font-size:.9rem}
 .num{direction:ltr;unicode-bidi:isolate}
 .status{border-radius:14px;padding:16px 18px;margin-bottom:16px;border:1px solid}
@@ -181,7 +181,7 @@ var p=v.play();if(p)p.catch(function(){still(1500)});
 setTimeout(function(){if(!anim){if(v.currentTime<.1)still(0);done()}},7000);})();
 </script>
 <div class="wrap">
-  <header class="hd"><div><h1 id="title">صيدلية برايم</h1><p class="brandtag"><img src="icon-128.png" alt=""><bdi dir="ltr"><span class="bm">Mazeed</span> <span class="bf">Finance</span></bdi></p><p id="asof">جارٍ تحميل البيانات...</p></div><button id="out" class="outb" onclick="logout()" style="display:none">خروج</button></header>
+  <header class="hd"><div><h1 id="title">برايم فارماسي</h1><p class="brandtag"><img src="icon-128.png" alt=""><bdi dir="ltr"><span class="bm">Mazeed</span> <span class="bf">Finance</span></bdi></p><p id="asof">جارٍ تحميل البيانات...</p></div><button id="out" class="outb" onclick="logout()" style="display:none">خروج</button></header>
   <nav id="tabs" class="tabs" role="tablist"></nav>
   <section id="status"></section>
   <section class="tiles" id="tiles"></section>
@@ -364,7 +364,7 @@ function alerts(){const A=[];
   return A}
 function render(){
   const last=M[M.length-1];
-  document.getElementById('title').textContent=S['اسم المشروع']||'صيدلية برايم';
+  document.getElementById('title').textContent=S['اسم المشروع']||'برايم فارماسي';
   document.title=document.getElementById('title').textContent+' | مزيد للحسابات';
   if(!M.length){document.getElementById('asof').textContent='';['tabs','status','tiles'].forEach(i=>document.getElementById(i).innerHTML='');
     document.getElementById('panel').innerHTML='<div class="msg">اللوحة جاهزة <svg class="ico green" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><br>يجري تسجيل البيانات الفعلية الآن، وستظهر هنا فور إدخالها.</div>';return}
