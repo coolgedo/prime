@@ -147,9 +147,7 @@ function chk(){if(anim&&ready)setTimeout(spHide,400);else if(anim)sp.classList.a
 window.spReady=function(){ready=1;chk()};
 function done(){if(anim)return;anim=1;chk()}
 function still(ms){sp.classList.add('still');setTimeout(done,ms)}
-var td=new Date().toLocaleDateString('en-CA'),seen=0;try{seen=localStorage.getItem('mz-splash')===td;if(!seen)localStorage.setItem('mz-splash',td)}catch(x){}
 setTimeout(spHide,25000);
-if(seen){still(0);return}
 v.muted=true;v.onended=done;v.onerror=function(){still(1500)};v.src='intro.mp4';
 var p=v.play();if(p)p.catch(function(){still(1500)});
 setTimeout(function(){if(!anim){if(v.currentTime<.1)still(0);done()}},7000);})();
