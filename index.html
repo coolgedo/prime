@@ -285,7 +285,7 @@ async function load(fromLogin){
       M.forEach(r=>{if(r.k<'2027-01')return;const E=r===M[M.length-1]?to:eom(r.k),a=A.filter(x=>x.d<=E).pop();if(!a)return;r.inv=Math.round(calcAt(E,a)*1000)/1000;r.invA=A.filter(x=>x.d.startsWith(r.k)).pop()||null});
       if(M.length&&M[M.length-1].k>='2027-01')D['المخزون']=to}
     if(AP){const ck2=curK(),g={},pr={};AP.open.forEach(x=>{const late=x.due.slice(0,7)<ck2,k=(late?ck2:x.due.slice(0,7))+'|'+x.sup+(late?' (متأخر)':'');g[k]=(g[k]||0)+x.rem;if(x.prio)pr[k]=1});
-      Object.entries(g).forEach(([k,v])=>{const [m,item]=k.split('|');O.push({k:m,item,pm:pr[k],type:pr[k]?'موردين أولوية':'موردين',v,ap:1,prio:!!pr[k]})});
+      Object.entries(g).forEach(([k,v])=>{if(v<1)return;const [m,item]=k.split('|');O.push({k:m,item,pm:pr[k],type:pr[k]?'موردين أولوية':'موردين',v,ap:1,prio:!!pr[k]})});
       if(M.length){const L=M[M.length-1];if(!L.sup)L.sup=AP.total}}
     if(ITEMS.length&&M.length){const L=M[M.length-1];if(!L.exp)L.exp=itemsInfo().risk}
     if(!restorePos())render();window.spReady&&spReady();
@@ -629,7 +629,7 @@ function renderObl(){
   h+=`<div class="aging">${OBC.map(([c,n])=>{const L=all.filter(o=>oCat(o)===c);if(!L.length)return '';const t=L.reduce((a,o)=>a+o.v,0),tc=L.filter(o=>o.k===ck).reduce((a,o)=>a+o.v,0);const lm=MONTHS[+ms[ms.length-1].slice(5)-1];return `<button class="ag ${c==='supP'?'bad':''} ${OBF===c?'sel':''}" onclick="OBF=OBF==='${c}'?'all':'${c}';renderPanel()"><div class="an">${n}</div><div class="av num">${fmt(tc)}</div><div class="an">الشهر الحالي · لحد ${lm}: ${fmt(t)}</div></button>`}).join('')}<div class="ag tot"><div class="an">الإجمالي</div><div class="av num">${fmt(all.filter(o=>o.k===ck).reduce((a,o)=>a+o.v,0))}</div><div class="an">الشهر الحالي · لحد ${MONTHS[+ms[ms.length-1].slice(5)-1]}: ${fmt(tot)}</div></div></div>`;
   if(INS&&INS.a0)h+=insBox();
   h+=`<div class="chart"><canvas id="cv"></canvas></div>`;
-  const F=OBF==='all'?all:all.filter(o=>oCat(o)===OBF);
+  const F=(OBF==='all'?all:all.filter(o=>oCat(o)===OBF)).filter(o=>o.v>=1);
   if(OBF!=='all')h+=`<h3 class="dg">${OBC.find(x=>x[0]===OBF)[1]} · <a href="#" onclick="OBF='all';renderPanel();return false">عرض الكل</a></h3>`;
   return h+[...new Set(F.map(o=>o.k))].sort().map((k,mi)=>{const l=F.filter(o=>o.k===k).sort((a,b)=>OBC.findIndex(x=>x[0]===oCat(a))-OBC.findIndex(x=>x[0]===oCat(b))),t=l.reduce((a,o)=>a+o.v,0);
     return `<details class="mo" ${mi<2?'open':''}><summary><span>${mname(k)}${k===ck?' <small>(الشهر الحالي)</small>':''} <small>(${l.length} بند)</small></span><b class="num">${fmt(t)}</b></summary><table class="otab"><thead><tr><th>#</th><th>${OBF==='supP'||OBF==='sup'?'اسم المورد':'البند'}</th>${OBF==='all'?'<th class="oc">الفئة</th>':''}<th class="ov">المبلغ</th></tr></thead><tbody>${l.map((o,i)=>`<tr><td class="on">${i+1}</td><td>${o.pm?'<i class="sd r"></i>':''}<bdi>${esc(o.item)}</bdi>${o.rec?' <small>(متكرر)</small>':''}</td>${OBF==='all'?`<td class="oc"><small>${OBC.find(x=>x[0]===oCat(o))[1]}</small></td>`:''}<td class="ov num">${fmt(o.v)}</td></tr>`).join('')}</tbody><tfoot><tr><td></td><td>الإجمالي</td>${OBF==='all'?'<td class="oc"></td>':''}<td class="ov num">${fmt(t)}</td></tr></tfoot></table></details>`}).join('')}
