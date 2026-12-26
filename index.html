@@ -391,7 +391,7 @@ function render(){
     const L=latestFor('sales'),gp=L.sales?(L.sales-L.cogs)/L.sales:0,dd=invDays();
     document.getElementById('tiles').innerHTML=`<button class="tile" onclick="go('sales')"><div class="n">مبيعات ${mname(L.k)}</div><div class="v num">${fmt(L.sales)}</div><div class="h">حتى ${dname(asOf('sales',L))}</div></button>`+
       (L.cogs?`<button class="tile" onclick="go('pl')"><div class="n">مجمل الربح</div><div class="v num">${fmt(L.sales-L.cogs)}</div><div class="h">${pct(gp)} من المبيعات</div></button>`:'')+
-      (dd?`<button class="tile" onclick="go('items')"><div class="n">المخزون يكفي</div><div class="v">${dd} يوم</div><div class="h">المعدل المقبول ٣٠–٤٥ يومًا</div></button>`:'');
+      (dd?`<button class="tile" onclick="go('items')"><div class="n">المخزون يكفي</div><div class="v">${dd} يوم</div><div class="h">المعدل المقبول ٣٠–٤٥ يومًا</div></button>`:'')+(T.obl?T.obl.replace(/\bon\b(?=[^"]*")/,''):'');
     document.getElementById('panel').innerHTML=`<h2>تنبيهات</h2><p class="sub">اضغط على أي تنبيه لعرض التفاصيل</p>`+(AL.length?AL.sort((a,b)=>(a.lvl==='bad'?0:1)-(b.lvl==='bad'?0:1)).map(a=>`<button class="al ${a.lvl}" onclick="go('${a.sec}')"><div><b>${a.t}</b><div class="h">${a.h||''}</div></div><div>${a.v?'<b class="num">'+fmt(a.v)+'</b> ':''}<span class="go">‹</span></div></button>`).join(''):'<div class="al ok"><b><svg class="ico green" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg> لا توجد تنبيهات — كل شيء على ما يرام</b></div>');
     if(chart){chart.destroy();chart=null}return}
   const tb=TABS.find(t=>t.id===V.tab),ids=tb.secs.filter(id=>T[id]);
