@@ -254,7 +254,7 @@ async function load(fromLogin){
     M=m.map(r=>({k:ym(r['الشهر']),upd:ymd(r['محدث حتى']),sales:num(r['المبيعات']),cogs:num(r['تكلفة المبيعات']),sal:num(r['الرواتب']),bank:numN(r['رصيد البنك']),inv:numN(r['قيمة المخزون']),sup:num(r['رصيد الموردين']),exp:num(r['أصناف قربت تنتهي'])})).filter(r=>r.k).sort((a,b)=>a.k.localeCompare(b.k));
     E=e.map(r=>({k:ym(r['الشهر']),cat:r['البند'].trim()||'أخرى',v:num(r['المبلغ'])})).filter(r=>r.k);
     O=o.map(r=>({k:ym(r['الشهر']),item:r['البند'].trim(),type:r['النوع'].trim(),v:num(r['المبلغ'])})).filter(r=>r.k);
-    DOCS=(await tab('المستندات').catch(()=>[])).map(r=>({type:(r['النوع']||'').trim(),name:(r['الاسم']||'').trim(),d:ymd(r['تاريخ الانتهاء']),v:num(r['تكلفة التجديد']),note:(r['ملاحظة']||'').trim()})).filter(x=>x.d&&(x.name||x.type)).sort((a,b)=>a.d.localeCompare(b.d));
+    DOCS=(await tab('المستندات').catch(()=>[])).map(r=>({type:(r['النوع']||'').trim(),name:(r['الاسم']||'').trim(),d:ymd(r['تاريخ الانتهاء']),v:num(r['تكلفة التجديد']),note:(r['ملاحظة']||'').trim(),link:/^https?:\/\//.test((r['رابط المستند']||'').trim())?(r['رابط المستند']||'').trim():''})).filter(x=>x.d&&(x.name||x.type)).sort((a,b)=>a.d.localeCompare(b.d));
     const ck=curK();DOCS.forEach(x=>{if(!x.v)return;const late=x.d.slice(0,7)<ck;O.push({k:late?ck:x.d.slice(0,7),item:'تجديد '+(x.type||'')+(x.name?' - '+x.name:'')+(late?' (منتهي '+dname(x.d)+')':''),type:'مستندات وإقامات',v:x.v,doc:1})});
     {const nd=v=>/^\d{4}-\d{2}-\d{2}/.test(String(v||'').trim())?0:num(v),RS=nd(S['الرواتب الشهرية']),RR=nd(S['الإيجار الشهري']),RN=Math.min(24,Math.max(1,nd(S['عدد شهور الالتزامات'])||3));let k=ck;
      for(let i=0;i<=RN;i++){if(RS&&!O.some(o=>o.k===k&&/رواتب/.test(o.type)))O.push({k,item:'رواتب '+mname(k),type:'رواتب',v:RS,rec:1});
@@ -640,7 +640,7 @@ function renderDocs(){
   const groups=[...new Set([...DOCTYPES,...DOCS.map(x=>x.type)])].filter(t=>DOCS.some(x=>x.type===t));
   if(!DOCS.length)return h+'<div class="msg">لا توجد مستندات مسجلة بعد.<br><small>ستظهر هنا فور إدخال اسم كل مستند وتاريخ انتهائه.</small></div>';
   return h+groups.map(t=>`<h3 class="dg">${esc(t||'أخرى')}</h3>`+DOCS.filter(x=>x.type===t).map(x=>{const n=daysTo(x.d),c=docCls(x.d);
-    return `<div class="doc ${c}"><div><b><bdi>${esc(x.name||x.type)}</bdi></b><div class="h">ينتهي ${dname(x.d)} · ${n<0?'منتهي من '+(-n)+' يوم':n===0?'ينتهي اليوم':'متبقٍ '+n+' يوم'}${x.note?' · '+esc(x.note):''}</div></div><div class="num">${x.v?fmt(x.v):''}</div></div>`}).join('')).join('')}
+    return `<div class="doc ${c}"><div><b><bdi>${esc(x.name||x.type)}</bdi></b><div class="h">ينتهي ${dname(x.d)} · ${n<0?'منتهي من '+(-n)+' يوم':n===0?'ينتهي اليوم':'متبقٍ '+n+' يوم'}${x.note?' · '+esc(x.note):''}${x.link?` · <a href="${esc(x.link)}" target="_blank" rel="noopener" onclick="event.stopPropagation()"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12l-8.5 8.5a5 5 0 0 1-7-7L14 5a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 8"/></svg> عرض المستند</a>`:''}</div></div><div class="num">${x.v?fmt(x.v):''}</div></div>`}).join('')).join('')}
 function go(sec){V={tab:tabOf(sec),sec,y:null,k:null};render();savePos();const t=document.getElementById('tiles'),tb=document.getElementById('tabs');if(t)window.scrollTo({top:t.getBoundingClientRect().top+window.scrollY-(tb?tb.offsetHeight:0)-10,behavior:'smooth'})}
 function goTab(t){V={tab:t,sec:null,y:null,k:null};render();window.scrollTo({top:0,behavior:'smooth'});savePos()}
 function savePos(){try{localStorage.setItem('mz-pos',JSON.stringify({tab:V.tab,sec:V.sec,y:V.y,k:V.k,t:Date.now()}))}catch(e){}}
@@ -691,6 +691,7 @@ function detail(id,r){
   else if(p&&(s.type!=='bal'||isNum(s.val(p))))base.push(['مقارنة بالشهر السابق',`${fmt(s.val(p))} ${change(s.val(r),s.val(p),s.goodUp)}`]);
   if(ly)base.push(['نفس الشهر العام الماضي',`${fmt(s.val(ly))} ${change(s.val(r),s.val(ly),s.goodUp)}`]);
   if(id==='bank'&&p&&isNum(p.bank))base.push(['صافي الحركة خلال الشهر',fmt(r.bank-p.bank)]);
+  if(id==='bank'&&/^https?:\/\//.test(String(S['رابط كشف البنك']||'').trim()))base.push(['آخر كشف بنك',`<a href="${esc(String(S['رابط كشف البنك']).trim())}" target="_blank" rel="noopener"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12l-8.5 8.5a5 5 0 0 1-7-7L14 5a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 8"/></svg> عرض الكشف</a>`]);
   if(id==='sales')base.push(['متوسط المبيعات اليومي (أيام العمل، الجمعة إجازة)',fmt(r.sales/workDays(r.k,daysCovered(r)))]);
   if(id==='inv'&&r.k>='2027-01'&&INVP){base.unshift(['طريقة الحساب','آخر جرد فعلي + المشتريات − تكلفة المبيعات']);const a=INVP.act;base.push(['آخر جرد فعلي',`${fmt(a.v)} حتى ${dname(a.d)}`]);
     const c=r.invA;if(c&&isNum(c.calc))base.push(['المحسوب قبل الجرد',fmt(c.calc)],['الفرق (الفعلي − المحسوب)',`<b style="color:${Math.abs(c.diff)<1?'var(--ok)':'var(--bad)'}">${fmt(c.diff)}</b>`])}
